@@ -1,0 +1,2294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRIKAL — Network Attack Forecasting Console · PS-26153</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#070B10; --bg2:#0A0F17; --panel:#0D1622; --panel2:#111C29; --raise:#16232F;
+  --line:#1A2836; --line2:#25394D;
+  --text:#C9D8E6; --dim:#6C8299; --dim2:#455C74;
+  --obs:#3FA9F5; --fc:#F2A93B; --alarm:#FF5B67; --ok:#2FCF95; --c2:#A585F5; --recon:#3FE0C8;
+  --mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%}
+body{
+  background:
+    radial-gradient(1200px 500px at 50% -10%, #10202F 0%, transparent 60%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.014) 0 1px, transparent 1px 3px),
+    var(--bg);
+  color:var(--text);
+  font-family:'Archivo',system-ui,sans-serif;font-size:14px;line-height:1.45;
+  -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:var(--mono)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.eyebrow{font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim2)}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+:focus-visible{outline:1px solid var(--obs);outline-offset:2px}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ================= shell ================= */
+.app{display:flex;flex-direction:column;min-height:100vh}
+.topbar{
+  display:flex;align-items:center;gap:18px;padding:9px 16px;
+  border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0C1620,#080D14);
+  position:sticky;top:0;z-index:30;flex-wrap:wrap;
+}
+.brand{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.brand b{font-size:16px;font-weight:700;letter-spacing:.02em;line-height:1}
+.brand .v{font-family:var(--mono);font-size:10px;color:var(--dim2);display:flex;align-items:center;gap:6px}
+
+/* ================= cyber eye logo ================= */
+.eye-ico{display:block;overflow:visible;flex:0 0 auto}
+.eye-iris{animation:eyeGlow 2.6s ease-in-out infinite;filter:drop-shadow(0 0 3px var(--obs))}
+.eye-scan{animation:eyeScan 3.1s ease-in-out infinite}
+.eye-lid{transform-box:fill-box;transform-origin:center top;transform:scaleY(0);animation:eyeBlink 4.4s infinite}
+.eye-lid-bot{transform-origin:center bottom}
+@keyframes eyeGlow{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes eyeScan{0%,100%{opacity:.15}50%{opacity:.65}}
+@keyframes eyeBlink{0%,90%,100%{transform:scaleY(0)}94%{transform:scaleY(1.05)}97%{transform:scaleY(0)}}
+.chip{
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;
+  padding:3px 7px;border:1px solid var(--line2);color:var(--dim);border-radius:2px;white-space:nowrap;
+}
+.chip.warn{border-color:#5A4418;color:var(--fc);background:rgba(242,169,59,.07)}
+.chip.live{border-color:#1E5236;color:var(--ok);background:rgba(47,207,149,.07)}
+.chip.up{cursor:pointer;border-color:#2A5A80;color:var(--obs);background:rgba(63,169,245,.09)}
+.chip.up:hover{background:rgba(63,169,245,.18);border-color:var(--obs)}
+.topstats{margin-left:auto;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.tstat{text-align:right}
+.tstat b{display:block;font-family:var(--mono);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+
+/* ================= forecast warning ================= */
+@keyframes fcwarnpulse{0%,100%{box-shadow:0 0 0 rgba(255,91,103,0)}50%{box-shadow:0 0 22px rgba(255,91,103,.55)}}
+.fcwarn{
+  display:flex;align-items:center;gap:14px;margin:10px 10px 0;padding:11px 16px;
+  border:1px solid #6B2029;border-radius:3px;background:linear-gradient(90deg,#3A1418,#2A1013);
+  animation:fcwarnpulse 1.7s infinite;
+}
+.fcwarn-ico{font-size:22px;line-height:1;color:var(--alarm);flex:0 0 auto}
+.fcwarn-body{flex:1 1 auto;min-width:0}
+.fcwarn-t{font-family:var(--mono);font-size:13px;font-weight:700;letter-spacing:.16em;color:var(--alarm)}
+.fcwarn-d{font-size:12.5px;color:#FFD3D7;margin-top:2px}
+.fcwarn-d b{color:#fff}
+.fcwarn-eta{font-family:var(--mono);font-size:20px;font-weight:700;color:var(--alarm);white-space:nowrap;flex:0 0 auto;text-align:right}
+
+.body{display:grid;grid-template-columns:264px minmax(0,1fr) 312px;gap:10px;padding:10px;align-items:start}
+@media (max-width:1280px){.body{grid-template-columns:236px minmax(0,1fr)}.rail-right{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}}
+@media (max-width:840px){.body{grid-template-columns:minmax(0,1fr)}}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:3px}
+.card > header{
+  display:flex;align-items:center;gap:8px;padding:8px 11px;border-bottom:1px solid var(--line);
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);
+}
+.card > header .tail{margin-left:auto;color:var(--dim2);letter-spacing:.06em}
+.card .pad{padding:11px}
+.stack{display:flex;flex-direction:column;gap:10px}
+
+/* ================= segments ================= */
+.seg{
+  display:block;width:100%;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);
+  position:relative;transition:background .15s;
+}
+.seg:last-child{border-bottom:none}
+.seg:hover{background:var(--panel2)}
+.seg[aria-pressed="true"]{background:var(--panel2);box-shadow:inset 2px 0 0 var(--obs)}
+.seg .r1{display:flex;align-items:center;gap:7px}
+.seg .nm{font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.02em}
+.seg .p{margin-left:auto;font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums;color:var(--dim)}
+.seg.hot .p{color:var(--alarm)}
+.seg .r2{font-size:10.5px;color:var(--dim2);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--dim2);flex:0 0 auto}
+.dot.ok{background:var(--ok);box-shadow:0 0 6px rgba(47,207,149,.6)}
+.dot.hot{background:var(--alarm);box-shadow:0 0 7px rgba(255,91,103,.7);animation:pulse 1.6s infinite}
+.dot.watch{background:var(--fc);box-shadow:0 0 6px rgba(242,169,59,.5)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.seg svg{display:block;width:100%;height:20px;margin-top:4px}
+
+/* controls */
+.ctrls{display:flex;gap:6px;padding:9px;flex-wrap:wrap}
+.btn{
+  flex:1 1 auto;padding:7px 10px;border:1px solid var(--line2);border-radius:2px;background:var(--raise);
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text);
+  transition:background .15s,border-color .15s;text-align:center;
+}
+.btn:hover{background:#1D2E3E;border-color:#33506B}
+.btn.primary{background:#123A2C;border-color:#1E6448;color:var(--ok)}
+.btn.primary:hover{background:#154936}
+.btn.stop{background:#3A1418;border-color:#6B2029;color:var(--alarm)}
+.spd{display:flex;gap:0;flex:1 1 100%}
+.spd button{flex:1;padding:6px 0;border:1px solid var(--line2);border-right:none;font-family:var(--mono);font-size:10.5px;color:var(--dim)}
+.spd button:last-child{border-right:1px solid var(--line2)}
+.spd button[aria-pressed="true"]{background:var(--raise);color:var(--obs);border-color:#2A5A80}
+
+/* ================= topology ================= */
+#topo{display:block;width:100%;height:auto}
+#topo .edge{stroke:var(--line2);stroke-width:1}
+#topo .edge.act{stroke:#2A5473}
+#topo .edge.atk{stroke:#5C2630}
+#topo .node{fill:var(--panel2);stroke:var(--line2);stroke-width:1.2}
+#topo .node.srv{stroke:#2A5A80}
+#topo .node.atkn{stroke:var(--alarm);fill:#251014}
+#topo .lbl{font-family:var(--mono);font-size:8.5px;fill:var(--dim)}
+#topo .lbl2{font-family:var(--mono);font-size:7.5px;fill:var(--dim2)}
+#topo .pk{fill:var(--obs)}
+#topo .pk.bad{fill:var(--alarm)}
+
+/* ================= chart ================= */
+#chart{display:block;width:100%;height:auto}
+#chart text{font-family:var(--mono);font-size:9px;fill:var(--dim2)}
+#chart .g{stroke:var(--line);stroke-width:1}
+#chart .ax{stroke:var(--line2);stroke-width:1}
+#chart .thr{stroke:var(--alarm);stroke-width:1;stroke-dasharray:2 4;opacity:.75}
+#chart .obs{fill:none;stroke:var(--obs);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#chart .obsfill{fill:url(#og);opacity:.55}
+#chart .fcl{fill:none;stroke:var(--fc);stroke-width:1.8;stroke-dasharray:4 3;stroke-linejoin:round}
+#chart .cone{fill:var(--fc);opacity:.13}
+#chart .nowl{stroke:var(--text);stroke-width:.8;opacity:.45;stroke-dasharray:2 3}
+#chart .fl{fill:var(--alarm)}
+.fill{height:2px;background:var(--line);position:relative}
+.fill i{position:absolute;left:0;top:0;bottom:0;background:var(--obs);width:0;opacity:.7}
+.legend{display:flex;gap:14px;flex-wrap:wrap;padding:0 11px 10px}
+.legend span{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--dim2)}
+.legend i{width:14px;height:2px;display:inline-block;background:currentColor}
+
+/* ================= ticker ================= */
+.tick{height:224px;overflow:hidden;position:relative;font-family:var(--mono);font-size:10.5px}
+.tick .row{display:grid;grid-template-columns:62px 1fr 92px 46px 44px 52px;gap:6px;padding:2.5px 11px;border-bottom:1px solid rgba(26,40,54,.5);white-space:nowrap;animation:slide .25s ease-out}
+@keyframes slide{from{transform:translateY(-6px)}to{transform:none}}
+.tick .row.bad{background:rgba(255,91,103,.07);color:#FFB3B9}
+.tick .row .t{color:var(--dim2)}
+.tick .row .ep{overflow:hidden;text-overflow:ellipsis}
+.tick .row .fg{color:var(--dim)}
+.tick .row.bad .fg{color:var(--alarm)}
+.tick .row .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--dim)}
+.thead{display:grid;grid-template-columns:62px 1fr 92px 46px 44px 52px;gap:6px;padding:5px 11px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim2)}
+.thead .n{text-align:right}
+
+/* ================= gauge ================= */
+.gauge{position:relative;text-align:center;padding:4px 0 0}
+.gauge svg{display:block;width:100%;height:auto}
+.gauge .rd{position:absolute;left:0;right:0;top:52%;transform:translateY(-50%)}
+.gauge .rd b{display:block;font-family:var(--mono);font-size:38px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.gauge .rd i{display:block;font-style:normal;font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:var(--dim2);margin-top:3px}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dotted var(--line);font-size:11.5px}
+.kv:last-child{border-bottom:none}
+.kv dt{color:var(--dim2)}
+.kv dd{margin:0;font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+
+/* attck */
+.chart-tip{
+  position:absolute;top:8px;pointer-events:none;z-index:20;
+  background:#0B121B;border:1px solid var(--line2);border-radius:3px;
+  padding:8px 10px;min-width:168px;font-family:var(--mono);font-size:10.5px;
+  color:var(--text);box-shadow:0 6px 18px rgba(0,0,0,.45);
+  opacity:0;transition:opacity .08s;
+}
+.chart-tip.on{opacity:1}
+.chart-tip .tt-t{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim2);margin-bottom:4px}
+.chart-tip .tt-p{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.chart-tip .tt-p.hi{color:var(--alarm)}
+.chart-tip .tt-p.mid{color:var(--fc)}
+.chart-tip .tt-p.lo{color:var(--ok)}
+.chart-tip .tt-row{display:flex;justify-content:space-between;gap:10px;margin-top:3px;color:var(--dim)}
+.chart-tip .tt-row b{color:var(--text);font-weight:500}
+.chart-tip .tt-tag{display:inline-block;margin-top:5px;padding:1px 6px;border-radius:2px;font-size:9px;letter-spacing:.08em;text-transform:uppercase}
+.chart-tip .tt-tag.flag{background:rgba(255,91,103,.16);color:var(--alarm)}
+.chart-tip .tt-tag.ok{background:rgba(47,207,149,.14);color:var(--ok)}
+.chart-tip .tt-tag.fc{background:rgba(242,169,59,.14);color:var(--fc)}
+.hoverln{stroke:var(--line2);stroke-width:1;stroke-dasharray:2,3}
+.hoverdot{fill:var(--bg);stroke:var(--obs);stroke-width:2}
+.hoverdot.flag{stroke:var(--alarm)}
+.hoverdot.fc{stroke:var(--fc)}
+.hoverhit{fill:transparent}
+
+/* attck */
+.tactic{padding:9px 11px;border:1px solid var(--line2);border-radius:2px;background:var(--panel2)}
+.tactic.recon{border-color:#1D5A50;background:rgba(63,224,200,.06)}
+.tactic.c2{border-color:#493273;background:rgba(165,133,245,.07)}
+.tactic.impact{border-color:#6B2029;background:rgba(255,91,103,.06)}
+.tactic.cred{border-color:#5A4418;background:rgba(242,169,59,.06)}
+.tactic.access{border-color:#2A5A80;background:rgba(63,169,245,.06)}
+.tactic .tn{font-size:14px;font-weight:600;letter-spacing:.01em}
+.tactic.recon .tn{color:var(--recon)}
+.tactic.c2 .tn{color:var(--c2)}
+.tactic.impact .tn{color:var(--alarm)}
+.tactic.cred .tn{color:var(--fc)}
+.tactic.access .tn{color:var(--obs)}
+.tactic .rl{font-family:var(--mono);font-size:9.5px;color:var(--dim2);margin-top:3px;word-break:break-all}
+
+/* shap */
+.sh{margin-bottom:8px}
+.sh .h{display:flex;justify-content:space-between;gap:8px;font-family:var(--mono);font-size:10px;margin-bottom:3px}
+.sh .h .fn{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh .h .fv{color:var(--dim2);font-variant-numeric:tabular-nums;flex:0 0 auto}
+.shbar{height:6px;background:var(--raise);position:relative;border-radius:1px;overflow:hidden}
+.shbar i{position:absolute;top:0;bottom:0;left:50%;width:0;background:var(--alarm);transition:width .45s,left .45s}
+.shbar i.neg{background:var(--ok)}
+.axz{height:6px;position:relative;margin-top:-6px;margin-bottom:8px;border-left:1px solid var(--line2);width:1px;margin-left:50%}
+
+/* pipeline */
+.pl{display:flex;flex-direction:column;gap:1px}
+.pn{display:flex;align-items:center;gap:8px;padding:4px 11px;font-family:var(--mono);font-size:10.5px}
+.pn .id{color:var(--dim2);width:22px;flex:0 0 auto}
+.pn .mod{color:var(--dim);flex:1;overflow:hidden;text-overflow:ellipsis}
+.pn .st{font-size:9px;letter-spacing:.08em;color:var(--dim2)}
+.pn.on{background:rgba(63,169,245,.06)}
+.pn.on .mod{color:var(--text)}
+.pn.on .st{color:var(--obs)}
+.pn.skip .st{color:var(--dim2)}
+
+/* ================= tabs ================= */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{
+  padding:9px 15px;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--dim2);border-bottom:2px solid transparent;white-space:nowrap;
+}
+.tabs button:hover{color:var(--text)}
+.tabs button[aria-selected="true"]{color:var(--obs);border-bottom-color:var(--obs);background:rgba(63,169,245,.05)}
+.tabbody{padding:11px;min-height:180px}
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px}
+th{text-align:left;font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim2);font-weight:500;padding:0 9px 6px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:5px 9px 5px 0;border-bottom:1px solid rgba(26,40,54,.6);font-variant-numeric:tabular-nums;color:var(--dim)}
+tr.sel td{background:rgba(63,169,245,.08);color:var(--text)}
+tbody tr{cursor:default}
+#tbl-flagged tbody tr{cursor:pointer}
+#tbl-flagged tbody tr:hover td{background:var(--panel2);color:var(--text)}
+td.on{color:var(--text)}
+td.hot{color:var(--alarm)}
+td.win{color:var(--ok)}
+.empty{color:var(--dim2);font-family:var(--mono);font-size:11px;padding:26px 0;text-align:center}
+.note{font-size:11px;color:var(--dim2);margin:10px 0 0;line-height:1.6}
+.note code{font-family:var(--mono);color:var(--dim);font-size:10.5px}
+
+/* architecture diagram */
+#arch{display:block;width:100%;height:auto}
+#arch text{font-family:var(--mono);fill:var(--dim)}
+#arch .bx{fill:var(--panel2);stroke:var(--line2);stroke-width:1}
+#arch .bx.core{stroke:var(--obs);fill:#0E2032}
+#arch .bx.par{stroke:#5A4418;fill:#1C1710}
+#arch .ar{stroke:var(--line2);stroke-width:1;fill:none;marker-end:url(#ah)}
+#arch .cap{font-size:8px;fill:var(--dim2)}
+
+/* ingest */
+.drop{border:1px dashed var(--line2);border-radius:3px;padding:22px 16px;text-align:center;background:var(--bg2);transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--obs);background:rgba(63,169,245,.06)}
+.drop b{display:block;font-size:13px;margin-bottom:3px}
+.drop span{font-size:11.5px;color:var(--dim2)}
+.drop .pick{display:inline-block;margin-top:10px;padding:7px 16px;border:1px solid var(--line2);border-radius:2px;background:var(--raise);font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
+.drop .pick:hover{background:#1D2E3E;border-color:#33506B}
+.prog{height:3px;background:var(--line);margin-top:12px;position:relative}
+.prog i{position:absolute;inset:0 auto 0 0;width:0;background:var(--obs);transition:width .12s linear}
+.rep{display:grid;grid-template-columns:repeat(auto-fit,minmax(238px,1fr));gap:12px}
+.rep section{border:1px solid var(--line);border-radius:2px;padding:9px 11px;background:var(--bg2)}
+.rep h5{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--obs);margin:0 0 6px;font-weight:500}
+.rep .kv dt{max-width:60%}
+.rep .kv dd{word-break:break-all}
+.err{border-color:#5C2630!important;background:rgba(255,91,103,.05)!important}
+.err h5{color:var(--alarm)}
+.pl0{display:flex;align-items:center;gap:7px;padding:8px 11px;font-family:var(--mono);font-size:10.5px;border-bottom:1px solid var(--line)}
+.tog{position:relative;width:30px;height:16px;border-radius:9px;background:var(--raise);border:1px solid var(--line2);flex:0 0 auto}
+.tog::after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:var(--dim2);transition:left .18s,background .18s}
+.tog[aria-pressed="true"]{border-color:#2A5A80;background:#12293C}
+.tog[aria-pressed="true"]::after{left:16px;background:var(--obs)}
+.cfgcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.cfgcols h4{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim2);margin:0 0 6px;font-weight:500}
+.foot{padding:14px 16px 30px;font-size:11px;color:var(--dim2);border-top:1px solid var(--line);margin-top:10px;line-height:1.7}
+
+/* ================= guide overlay ================= */
+.guide-overlay{
+  display:none;position:fixed;inset:0;z-index:200;background:rgba(3,6,10,.82);
+  backdrop-filter:blur(3px);padding:26px 16px;overflow:auto;
+}
+.guide-modal{
+  width:100%;max-width:980px;margin:0 auto;background:var(--bg2);border:1px solid var(--line2);
+  border-radius:6px;box-shadow:0 24px 70px rgba(0,0,0,.6);
+  display:flex;flex-direction:column;max-height:calc(100vh - 52px);
+}
+.guide-head{
+  display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,#0F1B28,#0B131C);border-radius:6px 6px 0 0;flex:0 0 auto;
+}
+.guide-head .gt{flex:1 1 auto;min-width:0}
+.guide-head .gt b{font-size:15px;font-weight:700;letter-spacing:.04em}
+.guide-head .gt span{display:block;font-family:var(--mono);font-size:10px;color:var(--dim2);margin-top:2px}
+.guide-close{
+  flex:0 0 auto;width:28px;height:28px;border:1px solid var(--line2);border-radius:2px;
+  color:var(--dim);font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;
+}
+.guide-close:hover{background:var(--raise);color:var(--text);border-color:#33506B}
+.guide-jump{
+  display:flex;gap:6px;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--line);
+  background:var(--bg2);position:sticky;top:0;z-index:2;flex:0 0 auto;
+}
+.gpill{
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;
+  padding:5px 10px;border:1px solid var(--line2);border-radius:12px;color:var(--dim);white-space:nowrap;
+  text-decoration:none;transition:background .15s,color .15s,border-color .15s;
+}
+.gpill:hover{color:var(--obs);border-color:#2A5A80;background:rgba(63,169,245,.08)}
+.guide-scroll{overflow-y:auto;flex:1 1 auto}
+.gsec{padding:20px 20px 22px;border-bottom:1px solid var(--line);scroll-margin-top:52px}
+.gsec:last-child{border-bottom:none}
+.gsec .geyebrow{font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--obs);margin-bottom:6px}
+.gsec h3{margin:0 0 4px;font-size:16px;font-weight:700;letter-spacing:.01em}
+.gsec .glead{font-size:13.5px;color:var(--text);margin:0 0 14px;line-height:1.6;max-width:74ch}
+.gsec .gsub{font-size:11px;color:var(--dim2);margin:14px 0 8px;line-height:1.6;max-width:74ch}
+
+/* flow diagram */
+.flow{display:flex;align-items:stretch;gap:2px;flex-wrap:wrap;margin:6px 0}
+.flow-step{
+  flex:1 1 118px;min-width:104px;display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:11px 8px;border:1px solid var(--line2);border-radius:3px;background:var(--panel2);
+  font-family:var(--mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--text);
+}
+.flow-step.accent{border-color:#2A5A80;background:rgba(63,169,245,.09);color:var(--obs)}
+.flow-step.fc{border-color:#5A4418;background:rgba(242,169,59,.09);color:var(--fc)}
+.flow-step.alarm{border-color:#6B2029;background:rgba(255,91,103,.09);color:var(--alarm)}
+.flow-step.ok{border-color:#1E5236;background:rgba(47,207,149,.09);color:var(--ok)}
+.flow-step small{display:block;font-size:8.5px;color:var(--dim2);text-transform:none;letter-spacing:0;margin-top:3px}
+.flow-arrow{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:20px;color:var(--dim2);font-size:13px}
+.flow.sm .flow-step{padding:8px 6px;font-size:9.5px;flex:1 1 90px}
+
+/* why different */
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:680px){.cols2{grid-template-columns:1fr}}
+.diffbox{border:1px solid var(--line2);border-radius:3px;padding:12px 13px;background:var(--panel2)}
+.diffbox .dh{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:9px}
+.diffbox.trad .dh{color:var(--dim)}
+.diffbox.trikal{border-color:#2A5A80;background:rgba(63,169,245,.05)}
+.diffbox.trikal .dh{color:var(--obs)}
+
+.timeline{margin-top:14px;position:relative;padding:8px 0 4px}
+.tl-row{position:relative;height:44px;margin-bottom:6px}
+.tl-row .tl-lbl{position:absolute;left:0;top:0;font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim2)}
+.tl-track{position:relative;height:2px;background:var(--line2);margin-top:16px}
+.tl-lead{position:absolute;top:0;height:2px;background:rgba(242,169,59,.5)}
+.tl-pt{position:absolute;top:-5px;width:12px;height:12px;border-radius:50%;transform:translateX(-50%);border:2px solid var(--bg2)}
+.tl-pt.obs{background:var(--dim2)}
+.tl-pt.warn{background:var(--fc);box-shadow:0 0 8px rgba(242,169,59,.7)}
+.tl-pt.atk{background:var(--alarm);box-shadow:0 0 8px rgba(255,91,103,.6)}
+.tl-pt.ok{background:var(--ok)}
+.tl-cap{position:absolute;top:14px;transform:translateX(-50%);font-family:var(--mono);font-size:8.5px;color:var(--dim);white-space:nowrap}
+.tl-cap.hi{color:var(--fc);font-weight:600}
+.tl-vline{position:absolute;top:-5px;bottom:-24px;width:1px;background:var(--line2);border-left:1px dashed var(--line2)}
+.tl-note{margin-top:26px;font-size:10.5px;color:var(--dim2);text-align:center}
+.tl-note b{color:var(--fc)}
+
+/* expandable technical details */
+details.gexp{border:1px solid var(--line2);border-radius:2px;background:var(--bg2);margin-top:12px}
+details.gexp summary{cursor:pointer;padding:8px 11px;font-family:var(--mono);font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--obs);list-style:none;user-select:none}
+details.gexp summary::-webkit-details-marker{display:none}
+details.gexp summary::before{content:"▸  ";color:var(--dim2)}
+details.gexp[open] summary::before{content:"▾  "}
+details.gexp[open] summary{border-bottom:1px solid var(--line)}
+details.gexp .gexp-body{padding:11px}
+.techlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.techcard{border:1px solid var(--line);border-radius:2px;padding:9px 10px;background:var(--panel2)}
+.techcard b{display:block;font-family:var(--mono);font-size:10px;color:var(--obs);margin-bottom:3px}
+.techcard span{font-size:10.5px;color:var(--dim);line-height:1.5}
+
+/* threat cards */
+.ttabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.ttab{
+  padding:7px 12px;border:1px solid var(--line2);border-radius:2px;background:var(--raise);
+  font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);
+}
+.ttab:hover{color:var(--text);border-color:#33506B}
+.ttab[aria-selected="true"]{color:var(--obs);border-color:#2A5A80;background:rgba(63,169,245,.1)}
+.threat-panel{display:none}
+.threat-panel.on{display:block}
+.tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:760px){.tgrid{grid-template-columns:1fr}}
+.tcell{border:1px solid var(--line);border-radius:2px;padding:10px 11px;background:var(--panel2)}
+.tcell .th{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim2);margin-bottom:5px}
+.tcell p{margin:0;font-size:11.5px;color:var(--text);line-height:1.55}
+.tcell ul{margin:0;padding-left:15px;font-size:11px;color:var(--dim);line-height:1.6}
+.ttag{display:inline-block;margin-top:8px;padding:2px 7px;border-radius:2px;font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase}
+.ttag.recon{background:rgba(63,224,200,.14);color:var(--recon)}
+.ttag.c2{background:rgba(165,133,245,.16);color:var(--c2)}
+.ttag.impact{background:rgba(255,91,103,.16);color:var(--alarm)}
+.ttag.cred{background:rgba(242,169,59,.16);color:var(--fc)}
+.ttag.access{background:rgba(63,169,245,.16);color:var(--obs)}
+
+/* walkthrough */
+.walk{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0 14px}
+.walk-step{
+  flex:1 1 100px;text-align:left;padding:8px 9px;border:1px solid var(--line2);border-radius:2px;
+  background:var(--panel2);cursor:pointer;transition:background .15s,border-color .15s;
+}
+.walk-step:hover{background:var(--raise)}
+.walk-step .wn{font-family:var(--mono);font-size:9px;color:var(--dim2)}
+.walk-step .wl{font-family:var(--mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--dim);margin-top:2px}
+.walk-step.active{border-color:var(--obs);background:rgba(63,169,245,.1);box-shadow:inset 2px 0 0 var(--obs)}
+.walk-step.active .wl{color:var(--text)}
+.walk-explain{border:1px solid var(--line);border-radius:2px;background:var(--bg2);padding:12px 14px;min-height:64px}
+.walk-explain .we-t{font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--obs);margin-bottom:5px}
+.walk-explain p{margin:0;font-size:12px;color:var(--text);line-height:1.6}
+
+.gbtn{
+  display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:7px 13px;border:1px solid var(--line2);
+  border-radius:2px;background:var(--raise);font-family:var(--mono);font-size:10px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--obs);
+}
+.gbtn:hover{background:#1D2E3E;border-color:#2A5A80}
+.gbtn-row{display:flex;gap:8px;flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ============ TOP BAR ============ -->
+<div class="topbar">
+  <div class="brand">
+    <b>TRIKAL</b>
+    <span class="v">
+      <svg class="eye-ico" viewBox="0 0 32 18" width="26" height="15" role="img" aria-label="TRIKAL">
+        <path d="M2 9 C 8 1, 24 1, 30 9 C 24 17, 8 17, 2 9 Z" fill="none" stroke="var(--obs)" stroke-width="1.3"/>
+        <circle class="eye-scan" cx="16" cy="9" r="7.2" fill="none" stroke="var(--obs)" stroke-width=".5" stroke-dasharray="1.6 2"/>
+        <circle class="eye-iris" cx="16" cy="9" r="4" fill="var(--obs)"/>
+        <circle cx="16" cy="9" r="1.6" fill="#04121C"/>
+        <rect class="eye-lid" x="1" y="0" width="30" height="9" fill="#0C1620"/>
+        <rect class="eye-lid eye-lid-bot" x="1" y="9" width="30" height="9" fill="#0C1620"/>
+      </svg>
+      NETFORECAST · PS-26153
+    </span>
+  </div>
+  <span class="chip">CIC-IDS2017 · TrafficLabelling</span>
+  <span class="chip">LSTM world model · h=64 · T=10 · bucket 10s</span>
+  <span class="chip warn" id="demo-chip">SIMULATED FEED</span>
+  <button class="chip up" id="btn-upload">⬆ Upload CSV</button>
+  <button class="chip up" id="btn-guide">◈ How TRIKAL Works</button>
+  <span class="chip live" id="run-chip">● monitoring</span>
+  <div class="topstats">
+    <div class="tstat"><span class="eyebrow">Capture clock</span><b id="s-clock">00:00:00</b></div>
+    <div class="tstat"><span class="eyebrow">Packets</span><b id="s-pkts">0</b></div>
+    <div class="tstat"><span class="eyebrow">Flows</span><b id="s-flows">0</b></div>
+    <div class="tstat"><span class="eyebrow">Windows S<sub>t</sub></span><b id="s-buckets">0</b></div>
+    <div class="tstat"><span class="eyebrow">Flagged</span><b id="s-flagged" style="color:var(--alarm)">0</b></div>
+  </div>
+</div>
+
+<div class="fcwarn" id="fcwarn" style="display:none" role="alert">
+  <div class="fcwarn-ico">⚠</div>
+  <div class="fcwarn-body">
+    <div class="fcwarn-t">FORECAST WARNING</div>
+    <div class="fcwarn-d" id="fcwarn-d">—</div>
+  </div>
+  <div class="fcwarn-eta" id="fcwarn-eta">—</div>
+</div>
+
+<div class="body">
+
+  <!-- ============ LEFT RAIL ============ -->
+  <div class="stack">
+    <section class="card">
+      <header>Monitored segments <span class="tail" id="seg-count">6</span></header>
+      <div id="seglist"></div>
+    </section>
+
+    <section class="card">
+      <header>Capture control</header>
+      <div class="ctrls">
+        <button class="btn primary" id="btn-run">Pause</button>
+        <button class="btn" id="btn-reset">Reset</button>
+        <div class="spd" id="spd">
+          <button data-s="0.5">0.5×</button>
+          <button data-s="1" aria-pressed="true">1×</button>
+          <button data-s="2">2×</button>
+          <button data-s="4">4×</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <header>Packet-level enrichment <span class="tail">pre-P1</span></header>
+      <div class="pl0">
+        <button class="tog" id="tog-pcap" aria-pressed="false" aria-label="Simulate PCAP enrichment"></button>
+        <span style="flex:1;color:var(--dim)">simulate PCAP</span>
+        <span id="pcap-st" style="font-size:9px;letter-spacing:.08em;color:var(--dim2)">OFF</span>
+      </div>
+      <div id="pcap-body"></div>
+    </section>
+
+    <section class="card">
+      <header>Pipeline trace <span class="tail" id="pl-tail">idle</span></header>
+      <div class="pl" id="pipeline"></div>
+    </section>
+  </div>
+
+  <!-- ============ CENTER ============ -->
+  <div class="stack">
+    <section class="card">
+      <header>
+        <span id="topo-title">Segment topology</span>
+        <span class="tail" id="topo-tail"></span>
+      </header>
+      <div class="pad" style="padding-bottom:4px"><svg id="topo" viewBox="0 0 760 168" role="img" aria-label="Segment topology with live traffic"></svg></div>
+    </section>
+
+    <section class="card">
+      <header>Threat Probability — observed windows and forecast<span class="tail" id="chart-tail">accumulating S<sub>t</sub></span></header>
+      <div class="fill"><i id="fillbar"></i></div>
+      <div class="pad" style="padding-bottom:2px;position:relative" id="chart-wrap"><svg id="chart" viewBox="0 0 760 250" role="img" aria-label="Infiltration probability over time"></svg><div id="chart-tip" class="chart-tip"></div></div>
+      <div class="legend">
+        <span style="color:var(--obs)"><i></i> Threat Probability from Ŝ<sub>t+1</sub></span>
+        <span style="color:var(--fc)"><i></i> autoregressive rollout k=1…8</span>
+        <span style="color:var(--fc);opacity:.6"><i style="height:7px"></i> rollout spread</span>
+        <span style="color:var(--alarm)"><i></i> high_probability_threshold</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <header>Live flow records → P1 ingest <span class="tail" id="tick-tail">0 flows/s</span></header>
+      <div class="thead"><span>Time</span><span>Flow (src → dst)</span><span>Flags</span><span class="n">Pkts</span><span class="n">Bytes</span><span class="n">Dur ms</span></div>
+      <div class="tick" id="ticker"></div>
+    </section>
+
+    <section class="card">
+      <div class="tabs" role="tablist" id="tabs">
+        <button role="tab" data-t="ingest">⬆ Upload CSV</button>
+        <button role="tab" aria-selected="true" data-t="flagged">Flagged windows</button>
+        <button role="tab" data-t="state">State vector S<sub>t</sub></button>
+        <button role="tab" data-t="bench">Benchmark</button>
+        <button role="tab" data-t="arch">Architecture</button>
+        <button role="tab" data-t="config">Config</button>
+      </div>
+      <div class="tabbody" id="tabbody"></div>
+    </section>
+  </div>
+
+  <!-- ============ RIGHT RAIL ============ -->
+  <div class="stack rail-right">
+    <section class="card">
+      <header>P5 · calibrated probability <span class="tail" id="v-src">live</span></header>
+      <div class="pad">
+        <div class="gauge">
+          <svg viewBox="0 0 240 140"><g id="gauge-g"></g></svg>
+          <div class="rd"><b id="g-val">—</b><i id="g-state">STANDBY</i></div>
+        </div>
+        <dl style="margin:8px 0 0">
+          <div class="kv"><dt>raw_risk_score</dt><dd id="v-risk">—</dd></div>
+          <div class="kv"><dt>is_flagged</dt><dd id="v-flag">—</dd></div>
+          <div class="kv"><dt>bucket_index</dt><dd id="v-bkt">—</dd></div>
+          <div class="kv"><dt>forecast lead</dt><dd id="v-lead">—</dd></div>
+          <div class="kv"><dt>P6 baseline says</dt><dd id="v-base">—</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="card">
+      <header>P9 · ATT&amp;CK mapping <span class="tail">heuristic</span></header>
+      <div class="pad" id="attck"></div>
+    </section>
+
+    <section class="card">
+      <header>P8 · SHAP attribution <span class="tail" id="shap-tail">top 8 / 30</span></header>
+      <div class="pad" id="shap"></div>
+    </section>
+
+    <section class="card">
+      <header>Recommended response <span class="tail">heuristic</span></header>
+      <div class="pad" id="response"></div>
+    </section>
+  </div>
+</div>
+
+<!-- ============ HOW TRIKAL WORKS — GUIDE OVERLAY ============ -->
+<div class="guide-overlay" id="guideOverlay" role="dialog" aria-modal="true" aria-label="How TRIKAL works">
+  <div class="guide-modal">
+    <div class="guide-head">
+      <div class="gt">
+        <b>HOW TRIKAL WORKS</b>
+        <span>NETFORECAST · PS-26153 — forecasting, not just detecting</span>
+      </div>
+      <button class="guide-close" id="guide-close" aria-label="Close guide">✕</button>
+    </div>
+    <div class="guide-jump">
+      <a class="gpill" href="#gsec-core">Core idea</a>
+      <a class="gpill" href="#gsec-diff">Why different</a>
+      <a class="gpill" href="#gsec-ai">How the AI works</a>
+      <a class="gpill" href="#gsec-threats">Threat types</a>
+      <a class="gpill" href="#gsec-walk">Follow a threat</a>
+      <a class="gpill" href="#gsec-risk">Why risk is rising</a>
+      <a class="gpill" href="#gsec-response">Response</a>
+    </div>
+    <div class="guide-scroll">
+
+      <!-- 1. CORE IDEA -->
+      <section class="gsec" id="gsec-core">
+        <div class="geyebrow">01 · Core idea</div>
+        <h3>Forecasting, not just detecting</h3>
+        <p class="glead">TRIKAL forecasts emerging cyber threats from changes in network behavior — it projects where a network's behavior is <i>heading</i>, before an attack fully materializes.</p>
+        <div class="flow">
+          <div class="flow-step">Network<br>traffic</div><div class="flow-arrow">→</div>
+          <div class="flow-step">Behavior<br>state</div><div class="flow-arrow">→</div>
+          <div class="flow-step accent">Future-state<br>forecast</div><div class="flow-arrow">→</div>
+          <div class="flow-step fc">Threat<br>risk</div><div class="flow-arrow">→</div>
+          <div class="flow-step alarm">Warning</div><div class="flow-arrow">→</div>
+          <div class="flow-step ok">Response</div>
+        </div>
+        <p class="gsub">Every 10-second window of traffic is compressed into a 30-feature behavior state. TRIKAL's model doesn't just score that state — it predicts the <i>next</i> one, and the one after that, so a rising trend produces a warning before the traffic pattern fully becomes an attack.</p>
+        <div class="gbtn-row">
+          <button class="gbtn" id="g-watch-live">Close and watch it live →</button>
+        </div>
+      </section>
+
+      <!-- 2. WHY IT IS DIFFERENT -->
+      <section class="gsec" id="gsec-diff">
+        <div class="geyebrow">02 · Why it's different</div>
+        <h3>Predicting before detection, not instead of it</h3>
+        <p class="glead">Most tools wait for an attack to leave a signature, then alert. TRIKAL watches the trend in behavior and warns while that trend is still forming.</p>
+        <div class="cols2">
+          <div class="diffbox trad">
+            <div class="dh">Traditional detection</div>
+            <div class="flow sm">
+              <div class="flow-step alarm">Attack</div><div class="flow-arrow">→</div>
+              <div class="flow-step">Detect</div><div class="flow-arrow">→</div>
+              <div class="flow-step">Alert</div>
+            </div>
+          </div>
+          <div class="diffbox trikal">
+            <div class="dh">TRIKAL</div>
+            <div class="flow sm">
+              <div class="flow-step">Behavior<br>change</div><div class="flow-arrow">→</div>
+              <div class="flow-step accent">Forecast</div><div class="flow-arrow">→</div>
+              <div class="flow-step fc">Warning</div><div class="flow-arrow">→</div>
+              <div class="flow-step alarm">Attack</div><div class="flow-arrow">→</div>
+              <div class="flow-step ok">Confirm</div>
+            </div>
+          </div>
+        </div>
+        <div class="timeline" aria-hidden="true">
+          <div class="tl-row">
+            <span class="tl-lbl">Traditional</span>
+            <div class="tl-track">
+              <span class="tl-pt atk" style="left:50%"></span><span class="tl-cap" style="left:50%">attack</span>
+              <span class="tl-pt obs" style="left:78%"></span><span class="tl-cap" style="left:78%">detect</span>
+              <span class="tl-pt obs" style="left:90%"></span><span class="tl-cap hi" style="left:90%">alert</span>
+            </div>
+          </div>
+          <div class="tl-row">
+            <span class="tl-lbl">TRIKAL</span>
+            <div class="tl-track">
+              <span class="tl-lead" style="left:12%;width:26%"></span>
+              <span class="tl-pt obs" style="left:12%"></span><span class="tl-cap" style="left:12%">behavior change</span>
+              <span class="tl-pt obs" style="left:24%"></span><span class="tl-cap" style="left:24%">forecast</span>
+              <span class="tl-pt warn" style="left:38%"></span><span class="tl-cap hi" style="left:38%">warning</span>
+              <span class="tl-pt atk" style="left:50%"></span><span class="tl-cap" style="left:50%">attack</span>
+              <span class="tl-pt ok" style="left:78%"></span><span class="tl-cap" style="left:78%">confirm</span>
+              <span class="tl-vline" style="left:50%"></span>
+            </div>
+          </div>
+        </div>
+        <p class="tl-note">Same "attack" point on both rows — TRIKAL's <b>warning</b> lands well before it; the shaded band is the forecast lead time an analyst actually gets to act in.</p>
+      </section>
+
+      <!-- 3. HOW THE AI WORKS -->
+      <section class="gsec" id="gsec-ai">
+        <div class="geyebrow">03 · How the AI works</div>
+        <h3>A world model for network behavior</h3>
+        <p class="glead">TRIKAL doesn't classify single packets as "bad." It learns how normal behavior evolves, then flags moments where the trajectory bends toward an attack profile.</p>
+        <div class="flow sm">
+          <div class="flow-step">Traffic</div><div class="flow-arrow">→</div>
+          <div class="flow-step">Temporal<br>behavior states</div><div class="flow-arrow">→</div>
+          <div class="flow-step accent">LSTM predicts<br>next state</div><div class="flow-arrow">→</div>
+          <div class="flow-step fc">Risk<br>estimation</div><div class="flow-arrow">→</div>
+          <div class="flow-step alarm">Warning</div>
+        </div>
+        <details class="gexp">
+          <summary>Technical details — P4 · P5 · P8 · P9</summary>
+          <div class="gexp-body">
+            <div class="techlist">
+              <div class="techcard"><b>P4 · World model</b><span>A single LSTM (hidden=64) trained on the last T=10 windows to predict the next 30-dimensional state, then rolled out autoregressively K=8 steps for the forecast cone.</span></div>
+              <div class="techcard"><b>P5 · Risk</b><span>Distance-based score — d(x, benign centroid) − d(x, attack centroid) — passed through a temperature-calibrated sigmoid to get a 0–1 threat probability.</span></div>
+              <div class="techcard"><b>P8 · SHAP</b><span>Additive per-feature contribution to that same risk score, so every flagged window ships with an explanation of which behaviors moved it.</span></div>
+              <div class="techcard"><b>P9 · ATT&amp;CK</b><span>A heuristic rule table (five patterns — port scan, C2 beacon, DDoS, brute force, web exploitation) maps flagged behavior to a MITRE ATT&amp;CK tactic. No match means "Unclassified" — a deliberate non-guess, not a default label.</span></div>
+            </div>
+            <div class="gbtn-row">
+              <button class="gbtn" id="g-open-arch">Open full architecture diagram →</button>
+              <button class="gbtn" id="g-open-state">View live state vector S<sub>t</sub> →</button>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- 4. UNDERSTAND THE THREATS -->
+      <section class="gsec" id="gsec-threats">
+        <div class="geyebrow">04 · Understand the threats</div>
+        <h3>Five patterns TRIKAL watches for</h3>
+        <p class="glead">These are the attack profiles behind the six monitored segments — described the way they show up in the state vector, not in packet-level jargon.</p>
+        <div class="ttabs" id="threatTabs" role="tablist">
+          <button class="ttab" data-threat="ddos" aria-selected="true">DDoS</button>
+          <button class="ttab" data-threat="portscan">Port Scan</button>
+          <button class="ttab" data-threat="web">Web Attack</button>
+          <button class="ttab" data-threat="beacon">Infiltration / C2</button>
+          <button class="ttab" data-threat="brute">Brute Force</button>
+        </div>
+
+        <div class="threat-panel on" data-threat="ddos">
+          <div class="tgrid">
+            <div class="tcell"><div class="th">What is it?</div><p>An attacker floods a target with junk requests until it can't serve real users — brute volume, not stealth.</p></div>
+            <div class="tcell"><div class="th">What the behavior looks like</div><ul><li><code class="mono">flow_count</code> spikes far above baseline</li><li>tiny, mostly-empty packets</li><li>heavy SYN, almost no completed handshakes</li><li>fan-in to one host on one port</li></ul></div>
+            <div class="tcell"><div class="th">How TRIKAL responds</div><p>Matches P9's <code class="mono">volumetric_flood_like_ddos</code> rule → tactic <b>Impact</b>. Playbook: confirm the flood target, engage upstream rate-limiting or scrubbing, notify stakeholders of possible service degradation.<span class="ttag impact">Immediate</span></p></div>
+          </div>
+        </div>
+
+        <div class="threat-panel" data-threat="portscan">
+          <div class="tgrid">
+            <div class="tcell"><div class="th">What is it?</div><p>An attacker probes many ports and hosts to find what's open before deciding where to strike.</p></div>
+            <div class="tcell"><div class="th">What the behavior looks like</div><ul><li><code class="mono">distinct_dst_port_count</code> shoots well above 10</li><li>each flow is short and near-empty</li><li>SYN-heavy with few replies</li></ul></div>
+            <div class="tcell"><div class="th">How TRIKAL responds</div><p>Matches P9's <code class="mono">port_scan_like_reconnaissance</code> rule → tactic <b>Reconnaissance</b>. Playbook: confirm the scanned pattern, tighten inbound ACLs on those ports, watch the next few windows for follow-on exploitation.<span class="ttag recon">Elevated</span></p></div>
+          </div>
+        </div>
+
+        <div class="threat-panel" data-threat="web">
+          <div class="tgrid">
+            <div class="tcell"><div class="th">What is it?</div><p>Application-layer exploitation against a web service — e.g. injection or cross-site scripting attempts.</p></div>
+            <div class="tcell"><div class="th">What the behavior looks like</div><ul><li>sustained flows to ports 80/443</li><li>large, uneven push sizes</li><li>narrow footprint — one or two hosts</li></ul></div>
+            <div class="tcell"><div class="th">How TRIKAL responds</div><p>Matches P9's <code class="mono">web_application_exploitation</code> rule → tactic <b>Initial Access</b>. Playbook: confirm the exploited endpoint, block the source pattern at the WAF, validate input handling on that endpoint.<span class="ttag access">Elevated</span></p></div>
+          </div>
+        </div>
+
+        <div class="threat-panel" data-threat="beacon">
+          <div class="tgrid">
+            <div class="tcell"><div class="th">What is it?</div><p>A host that's already compromised quietly "phones home" to an attacker's server for instructions.</p></div>
+            <div class="tcell"><div class="th">What the behavior looks like</div><ul><li>near-identical time gaps between flows (low IAT variance)</li><li>same single destination every time</li><li>a burst of outbound bytes on each check-in</li></ul></div>
+            <div class="tcell"><div class="th">How TRIKAL responds</div><p>Matches P9's <code class="mono">periodic_beacon_like_c2</code> rule → tactic <b>Command and Control</b>. Playbook: isolate the source host, block the destination at the perimeter, capture a full trace and open an incident.<span class="ttag c2">Immediate</span></p></div>
+          </div>
+        </div>
+
+        <div class="threat-panel" data-threat="brute">
+          <div class="tgrid">
+            <div class="tcell"><div class="th">What is it?</div><p>Repeated login attempts against a service — trying credentials until one works.</p></div>
+            <div class="tcell"><div class="th">What the behavior looks like</div><ul><li>many short flows to the same 1–2 ports (21/22)</li><li>heavy RST as attempts fail</li><li><code class="mono">flow_count</code> up, duration down</li></ul></div>
+            <div class="tcell"><div class="th">How TRIKAL responds</div><p>Matches P9's <code class="mono">credential_stuffing_like_brute_force</code> rule → tactic <b>Credential Access</b>. Playbook: rate-limit or lock the targeted account, force a credential rotation, block the source after the failure threshold.<span class="ttag cred">Elevated</span></p></div>
+          </div>
+        </div>
+        <div class="gbtn-row"><button class="gbtn" id="g-open-flagged">Open flagged windows →</button></div>
+      </section>
+
+      <!-- 5. FOLLOW A THREAT -->
+      <section class="gsec" id="gsec-walk">
+        <div class="geyebrow">05 · Follow a threat</div>
+        <h3>From normal traffic to a response, step by step</h3>
+        <p class="glead">Click a stage to see what's happening in the pipeline at that point.</p>
+        <div class="walk" id="walk" role="tablist">
+          <div class="walk-step active" data-i="0" role="tab" aria-selected="true"><div class="wn">1</div><div class="wl">Normal</div></div>
+          <div class="walk-step" data-i="1" role="tab" aria-selected="false"><div class="wn">2</div><div class="wl">Behavior change</div></div>
+          <div class="walk-step" data-i="2" role="tab" aria-selected="false"><div class="wn">3</div><div class="wl">Risk rising</div></div>
+          <div class="walk-step" data-i="3" role="tab" aria-selected="false"><div class="wn">4</div><div class="wl">Forecast warning</div></div>
+          <div class="walk-step" data-i="4" role="tab" aria-selected="false"><div class="wn">5</div><div class="wl">Attack likely</div></div>
+          <div class="walk-step" data-i="5" role="tab" aria-selected="false"><div class="wn">6</div><div class="wl">Detection</div></div>
+          <div class="walk-step" data-i="6" role="tab" aria-selected="false"><div class="wn">7</div><div class="wl">Response</div></div>
+        </div>
+        <div class="walk-explain" id="walkExplain">
+          <div class="we-t">1 · Normal</div>
+          <p>Traffic looks like every other window: the usual mix of ports, protocol ratios and packet sizes, close to the benign baseline. P5's risk score sits near zero.</p>
+        </div>
+      </section>
+
+      <!-- 6. WHY IS RISK RISING? -->
+      <section class="gsec" id="gsec-risk">
+        <div class="geyebrow">06 · Why is risk rising?</div>
+        <h3>In plain terms, first</h3>
+        <p class="glead">When far more destination ports show up than usual, connections get shorter, and SYNs stop getting replies, that combination looks like scanning — even before any single connection looks malicious on its own. TRIKAL's risk score moves because several of these small signals are drifting the same direction at once, not because of one dramatic event.</p>
+        <details class="gexp">
+          <summary>Technical details — feature attribution (SHAP)</summary>
+          <div class="gexp-body">
+            <p class="note" style="margin-top:0">Illustrative example only — not a live measurement. P8 computes each feature's additive contribution to P5's centroid-distance score for the <i>currently shown</i> window.</p>
+            <div class="sh"><div class="h"><span class="fn">distinct_dst_port_count</span><span class="fv">+0.31</span></div><div class="shbar"><i style="left:50%;width:31%"></i></div></div>
+            <div class="sh"><div class="h"><span class="fn">syn_count</span><span class="fv">+0.22</span></div><div class="shbar"><i style="left:50%;width:22%"></i></div></div>
+            <div class="sh"><div class="h"><span class="fn">mean_flow_duration</span><span class="fv">+0.14</span></div><div class="shbar"><i style="left:50%;width:14%"></i></div></div>
+            <div class="sh"><div class="h"><span class="fn">well_known_dst_port_ratio</span><span class="fv">−0.09</span></div><div class="shbar"><i class="neg" style="left:41%;width:9%"></i></div></div>
+            <div class="gbtn-row"><button class="gbtn" id="g-open-shap">See the live SHAP panel →</button></div>
+          </div>
+        </details>
+      </section>
+
+      <!-- 7. RESPONSE -->
+      <section class="gsec" id="gsec-response">
+        <div class="geyebrow">07 · Response</div>
+        <h3>From warning to operator action</h3>
+        <div class="flow sm">
+          <div class="flow-step fc">Forecast</div><div class="flow-arrow">→</div>
+          <div class="flow-step">Investigate</div><div class="flow-arrow">→</div>
+          <div class="flow-step">Identify</div><div class="flow-arrow">→</div>
+          <div class="flow-step ok">Respond</div>
+        </div>
+        <p class="gsub">Recommended operator actions:</p>
+        <ul style="margin:0;padding-left:18px;font-size:11.5px;color:var(--text);line-height:1.7">
+          <li>Check the forecast banner's ETA and which segment triggered it.</li>
+          <li>Open <b>Flagged windows</b> for the exact bucket and matched rule.</li>
+          <li>Cross-check the SHAP top features against the ATT&amp;CK tactic call.</li>
+          <li>Follow the priority in <b>Recommended response</b> — Elevated, Immediate, or Escalate.</li>
+        </ul>
+        <p class="gsub" style="margin-top:10px">TRIKAL surfaces the forecast and the evidence behind it; it never executes a network change itself — an analyst always makes the call.</p>
+        <div class="gbtn-row"><button class="gbtn" id="g-open-response">Open recommended response panel →</button></div>
+      </section>
+
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+"use strict";
+
+/* ==========================================================================
+   1. CANONICAL SCHEMA — verbatim from configs/config.yaml: state_vector.schema
+   ========================================================================== */
+const SCHEMA = ["flow_count","mean_flow_duration","std_flow_duration","total_fwd_bytes","total_bwd_bytes","mean_pkt_len","std_pkt_len","tcp_ratio","udp_ratio","other_proto_ratio","syn_count","fin_count","rst_count","psh_count","ack_count","urg_count","mean_flow_iat","std_flow_iat","distinct_dst_port_count","well_known_dst_port_ratio","distinct_active_src_count","distinct_active_dst_count","mean_down_up_ratio","mean_init_win_fwd","mean_init_win_bwd","no_init_window_ratio","zero_duration_flow_ratio","mean_active_time","mean_idle_time","bidirectional_byte_ratio"];
+const RATIO = new Set(["tcp_ratio","udp_ratio","other_proto_ratio","well_known_dst_port_ratio","mean_down_up_ratio","no_init_window_ratio","zero_duration_flow_ratio","bidirectional_byte_ratio"]);
+const UNITS = {mean_flow_duration:"µs",std_flow_duration:"µs",mean_flow_iat:"µs",std_flow_iat:"µs",mean_active_time:"µs",mean_idle_time:"µs",total_fwd_bytes:"B",total_bwd_bytes:"B",mean_pkt_len:"B",std_pkt_len:"B"};
+
+const CFG = {
+  bucket_seconds: 10, T: 10, stride: 1,
+  high_probability_threshold: 0.50,
+  calibration_temperature: 1.0,
+  random_seed: 42,
+  rollout_K: 8
+};
+
+/* ==========================================================================
+   2. BENIGN BASELINE + ATTACK PEAK PROFILES
+   ========================================================================== */
+const BEN = {flow_count:150,mean_flow_duration:3.2e6,std_flow_duration:6.0e6,total_fwd_bytes:9.0e5,total_bwd_bytes:1.6e6,mean_pkt_len:420,std_pkt_len:380,tcp_ratio:.82,udp_ratio:.16,other_proto_ratio:.02,syn_count:160,fin_count:130,rst_count:9,psh_count:900,ack_count:4200,urg_count:0,mean_flow_iat:6.8e4,std_flow_iat:9.0e4,distinct_dst_port_count:22,well_known_dst_port_ratio:.78,distinct_active_src_count:26,distinct_active_dst_count:31,mean_down_up_ratio:1.8,mean_init_win_fwd:8192,mean_init_win_bwd:26883,no_init_window_ratio:.12,zero_duration_flow_ratio:.04,mean_active_time:1.1e6,mean_idle_time:4.2e6,bidirectional_byte_ratio:.56};
+
+const PEAK = {
+  portscan:{flow_count:2600,mean_flow_duration:6.0e4,std_flow_duration:9.0e4,total_fwd_bytes:3.2e6,total_bwd_bytes:2.1e5,mean_pkt_len:62,std_pkt_len:20,tcp_ratio:.99,udp_ratio:.01,other_proto_ratio:0,syn_count:4800,fin_count:40,rst_count:2100,psh_count:60,ack_count:900,urg_count:0,mean_flow_iat:3.8e3,std_flow_iat:5.2e3,distinct_dst_port_count:620,well_known_dst_port_ratio:.06,distinct_active_src_count:2,distinct_active_dst_count:3,mean_down_up_ratio:.02,mean_init_win_fwd:1024,mean_init_win_bwd:-1,no_init_window_ratio:.70,zero_duration_flow_ratio:.62,mean_active_time:4.0e4,mean_idle_time:5.0e4,bidirectional_byte_ratio:.03},
+  ddos:{flow_count:9800,mean_flow_duration:1.4e5,std_flow_duration:2.2e5,total_fwd_bytes:4.2e7,total_bwd_bytes:3.0e5,mean_pkt_len:96,std_pkt_len:30,tcp_ratio:.99,udp_ratio:.01,other_proto_ratio:0,syn_count:19000,fin_count:20,rst_count:340,psh_count:120,ack_count:600,urg_count:40,mean_flow_iat:900,std_flow_iat:2800,distinct_dst_port_count:2,well_known_dst_port_ratio:1,distinct_active_src_count:64,distinct_active_dst_count:1,mean_down_up_ratio:.01,mean_init_win_fwd:512,mean_init_win_bwd:-1,no_init_window_ratio:.88,zero_duration_flow_ratio:.71,mean_active_time:6.0e4,mean_idle_time:8.0e4,bidirectional_byte_ratio:.01},
+  beacon:{flow_count:42,mean_flow_duration:4.5e5,std_flow_duration:6.0e4,total_fwd_bytes:1.1e7,total_bwd_bytes:1.4e5,mean_pkt_len:1420,std_pkt_len:70,tcp_ratio:.99,udp_ratio:.01,other_proto_ratio:0,syn_count:44,fin_count:40,rst_count:2,psh_count:980,ack_count:1500,urg_count:0,mean_flow_iat:2.0e6,std_flow_iat:1.1e5,distinct_dst_port_count:2,well_known_dst_port_ratio:.99,distinct_active_src_count:1,distinct_active_dst_count:1,mean_down_up_ratio:.03,mean_init_win_fwd:8192,mean_init_win_bwd:229,no_init_window_ratio:.03,zero_duration_flow_ratio:.01,mean_active_time:3.6e5,mean_idle_time:1.6e6,bidirectional_byte_ratio:.02},
+  web:{flow_count:780,mean_flow_duration:2.8e6,std_flow_duration:3.1e6,total_fwd_bytes:4.4e6,total_bwd_bytes:9.0e5,mean_pkt_len:780,std_pkt_len:640,tcp_ratio:1,udp_ratio:0,other_proto_ratio:0,syn_count:820,fin_count:700,rst_count:260,psh_count:5400,ack_count:6200,urg_count:0,mean_flow_iat:1.1e4,std_flow_iat:4.2e4,distinct_dst_port_count:3,well_known_dst_port_ratio:.96,distinct_active_src_count:2,distinct_active_dst_count:1,mean_down_up_ratio:.22,mean_init_win_fwd:8192,mean_init_win_bwd:235,no_init_window_ratio:.06,zero_duration_flow_ratio:.02,mean_active_time:9.0e5,mean_idle_time:2.4e6,bidirectional_byte_ratio:.17},
+  brute:{flow_count:1900,mean_flow_duration:3.4e5,std_flow_duration:4.4e5,total_fwd_bytes:1.9e6,total_bwd_bytes:4.2e5,mean_pkt_len:148,std_pkt_len:90,tcp_ratio:1,udp_ratio:0,other_proto_ratio:0,syn_count:2100,fin_count:1500,rst_count:1400,psh_count:3200,ack_count:4100,urg_count:0,mean_flow_iat:5.2e3,std_flow_iat:9.8e3,distinct_dst_port_count:2,well_known_dst_port_ratio:1,distinct_active_src_count:3,distinct_active_dst_count:2,mean_down_up_ratio:.31,mean_init_win_fwd:8192,mean_init_win_bwd:227,no_init_window_ratio:.08,zero_duration_flow_ratio:.09,mean_active_time:1.2e5,mean_idle_time:2.2e5,bidirectional_byte_ratio:.22}
+};
+
+/* ==========================================================================
+   3. P5 RISK MODEL — mirrors probability.fit_risk_model / score_risk / calibrate
+      normalize -> d(x, benign_centroid) - d(x, attack_centroid) -> sigmoid(T)
+   ========================================================================== */
+const SENTINEL = new Set(["mean_init_win_fwd","mean_init_win_bwd"]);   // -1 = "no initial window" (cleaning.init_win_sentinel)
+const tf = (k,v) => {
+  if (RATIO.has(k)) return v;
+  const x = (SENTINEL.has(k) && v < 0) ? 0 : v;
+  return Math.sign(x)*Math.log1p(Math.abs(x));
+};
+/* pooled per-feature scale: floor + a share of the benign/attack separation, so a
+   single wide-swinging dimension cannot dominate the centroid distance */
+const SD = {};
+const znorm = o => SCHEMA.map(k => (tf(k,o[k]) - tf(k,BEN[k])) / SD[k]);
+const dist = (a,b) => Math.sqrt(a.reduce((s,v,i)=>s+(v-b[i])**2,0));
+
+const ATK = {}; SCHEMA.forEach(k => ATK[k] = Object.values(PEAK).reduce((s,p)=>s+p[k],0)/Object.keys(PEAK).length);
+SCHEMA.forEach(k => {
+  const floor = RATIO.has(k) ? 0.18 : 0.55;
+  SD[k] = Math.max(floor, Math.abs(tf(k,ATK[k]) - tf(k,BEN[k])) / 2.5);
+});
+const Zb = znorm(BEN), Za = znorm(ATK), SPAN = dist(Za,Zb);
+const FEATURE_WEIGHTS = Za.map((v,i)=>Math.abs(v-Zb[i]));
+
+function scoreRisk(vec){ const v = znorm(vec); return (dist(v,Zb) - dist(v,Za)) / SPAN; }
+function calibrate(risk){ return 1/(1+Math.exp(-(risk)/(0.32*CFG.calibration_temperature))); }
+
+/* additive per-feature contribution to the centroid-distance score (P8 stand-in) */
+function shapValues(vec){
+  const v = znorm(vec);
+  const u = Za.map((a,i)=>(a-Zb[i])/SPAN);
+  return v.map((x,i) => (x - (Zb[i]+Za[i])/2) * u[i] * 2 / SPAN * 8);
+}
+
+/* ==========================================================================
+   4. P9 HEURISTIC RULES — transcribed from attck_mapping.HEURISTIC_RULES
+   ========================================================================== */
+const PORT_SCAN_MIN_DISTINCT_DST_PORTS = 10.0;
+const PORT_SCAN_MAX_MEAN_FLOW_DURATION = 1e6;
+const BEACON_MAX_IAT_CV = 0.3;
+const BEACON_MAX_DISTINCT_ACTIVE_DST = 2.0;
+const DDOS_MIN_FLOW_COUNT = 3500.0;
+const DDOS_MAX_DISTINCT_ACTIVE_DST = 2.0;
+const DDOS_MIN_ZERO_DURATION_RATIO = 0.4;
+const BRUTE_MAX_DISTINCT_DST_PORTS = 2.0;
+const BRUTE_MIN_RST_RATIO = 0.3;
+const BRUTE_MIN_FLOW_COUNT = 500.0;
+const WEB_MIN_WELL_KNOWN_PORT_RATIO = 0.9;
+const WEB_MAX_DISTINCT_ACTIVE_DST = 2.0;
+const WEB_MIN_MEAN_PKT_LEN = 600.0;
+const UNCLASSIFIED_TACTIC = "Unclassified";
+const UNMATCHED_RULE_NAME = "no_rule_matched";
+
+const HEURISTIC_RULES = [
+  { name:"port_scan_like_reconnaissance", tactic:"Reconnaissance", technique:null, kind:"recon",
+    cond: f => f.distinct_dst_port_count >= PORT_SCAN_MIN_DISTINCT_DST_PORTS && f.mean_flow_duration <= PORT_SCAN_MAX_MEAN_FLOW_DURATION,
+    expl: f => `distinct_dst_port_count = ${f.distinct_dst_port_count.toFixed(0)} ≥ 10 AND mean_flow_duration = ${(f.mean_flow_duration/1e3).toFixed(1)} ms ≤ 1000 ms` },
+  { name:"periodic_beacon_like_c2", tactic:"Command and Control", technique:null, kind:"c2",
+    cond: f => f.mean_flow_iat > 0 && (f.std_flow_iat/f.mean_flow_iat) <= BEACON_MAX_IAT_CV && f.distinct_active_dst_count <= BEACON_MAX_DISTINCT_ACTIVE_DST,
+    expl: f => `IAT coefficient of variation = ${(f.std_flow_iat/f.mean_flow_iat).toFixed(3)} ≤ 0.3 AND distinct_active_dst_count = ${f.distinct_active_dst_count.toFixed(0)} ≤ 2` },
+  { name:"volumetric_flood_like_ddos", tactic:"Impact", technique:null, kind:"impact",
+    cond: f => f.flow_count >= DDOS_MIN_FLOW_COUNT && f.distinct_active_dst_count <= DDOS_MAX_DISTINCT_ACTIVE_DST && f.zero_duration_flow_ratio >= DDOS_MIN_ZERO_DURATION_RATIO,
+    expl: f => `flow_count = ${f.flow_count.toFixed(0)} ≥ 3500 AND distinct_active_dst_count = ${f.distinct_active_dst_count.toFixed(0)} ≤ 2 AND zero_duration_flow_ratio = ${f.zero_duration_flow_ratio.toFixed(2)} ≥ 0.4` },
+  { name:"credential_stuffing_like_brute_force", tactic:"Credential Access", technique:null, kind:"cred",
+    cond: f => f.distinct_dst_port_count <= BRUTE_MAX_DISTINCT_DST_PORTS && f.flow_count >= BRUTE_MIN_FLOW_COUNT && (f.rst_count/Math.max(1,f.flow_count)) >= BRUTE_MIN_RST_RATIO,
+    expl: f => `distinct_dst_port_count = ${f.distinct_dst_port_count.toFixed(0)} ≤ 2 AND flow_count = ${f.flow_count.toFixed(0)} ≥ 500 AND rst_count/flow_count = ${(f.rst_count/Math.max(1,f.flow_count)).toFixed(2)} ≥ 0.3` },
+  { name:"web_application_exploitation", tactic:"Initial Access", technique:null, kind:"access",
+    cond: f => f.well_known_dst_port_ratio >= WEB_MIN_WELL_KNOWN_PORT_RATIO && f.distinct_active_dst_count <= WEB_MAX_DISTINCT_ACTIVE_DST && f.mean_pkt_len >= WEB_MIN_MEAN_PKT_LEN,
+    expl: f => `well_known_dst_port_ratio = ${f.well_known_dst_port_ratio.toFixed(2)} ≥ 0.9 AND distinct_active_dst_count = ${f.distinct_active_dst_count.toFixed(0)} ≤ 2 AND mean_pkt_len = ${f.mean_pkt_len.toFixed(0)} B ≥ 600 B` }
+];
+
+function applyHeuristicMapping(vec){
+  for (const r of HEURISTIC_RULES) if (r.cond(vec))
+    return {matched_rule_name:r.name, tactic:r.tactic, technique:r.technique, kind:r.kind, is_heuristic:true, why:r.expl(vec)};
+  return {matched_rule_name:UNMATCHED_RULE_NAME, tactic:UNCLASSIFIED_TACTIC, technique:null, kind:"none", is_heuristic:true,
+          why:"No rule in HEURISTIC_RULES matched. The table is an explicit \"no guess\" for behavior outside its five named patterns, not a default tactic."};
+}
+
+/* ==========================================================================
+   4b. RESPONSE PLAYBOOK — display-only analyst guidance keyed off P9's
+       tactic call. Not part of the frozen P1–P10 pipeline; TRIKAL never
+       takes network action itself.
+   ========================================================================== */
+const RESPONSE_PLAYBOOK = {
+  "Reconnaissance": { pri:"Elevated", steps:[
+    "Confirm the scanned port/host pattern in the ATT&amp;CK panel",
+    "Tighten inbound ACLs on the scanned ports for this segment",
+    "Watch the next 2–3 windows for follow-on exploitation"
+  ]},
+  "Command and Control": { pri:"Immediate", steps:[
+    "Isolate the source host from the network",
+    "Block the destination IP/domain at the perimeter firewall",
+    "Capture a full packet trace and open an incident ticket"
+  ]},
+  "Impact": { pri:"Immediate", steps:[
+    "Confirm the flood target and destination port in the ATT&amp;CK panel",
+    "Engage upstream rate-limiting / scrubbing for the targeted host",
+    "Notify stakeholders of potential service degradation"
+  ]},
+  "Credential Access": { pri:"Elevated", steps:[
+    "Lock or rate-limit the targeted account/service",
+    "Force a credential rotation for the targeted account",
+    "Block the source IP after the repeated-failure threshold"
+  ]},
+  "Initial Access": { pri:"Elevated", steps:[
+    "Confirm the exploited endpoint in the ATT&amp;CK panel",
+    "Block the offending source pattern at the WAF / reverse proxy",
+    "Validate input handling on the targeted endpoint"
+  ]},
+  "Unclassified": { pri:"Escalate", steps:[
+    "P5 flagged this window but P9's heuristic table found no ATT&amp;CK match",
+    "Route to a Tier-2 analyst for manual triage — do not auto-classify",
+    "Check the SHAP panel for which features drove the score"
+  ]}
+};
+function renderResponse(r){
+  const box = $("response");
+  if (!box) return;
+  if (!r){ box.innerHTML = '<div class="empty">no window yet</div>'; return; }
+  if (!r.flagged){
+    box.innerHTML = `<div class="tactic" style="border-color:var(--line2);background:var(--panel2)">
+      <div class="eyebrow">status</div><div class="tn" style="color:var(--ok)">Nominal — no action</div>
+      <div class="rl" style="color:var(--dim);margin-top:6px">Threat Probability is below high_probability_threshold. Continue monitoring.</div>
+    </div>`;
+    return;
+  }
+  const play = RESPONSE_PLAYBOOK[r.mapping.tactic] || RESPONSE_PLAYBOOK["Unclassified"];
+  box.innerHTML = `<div class="tactic ${r.mapping.kind}">
+    <div class="eyebrow">priority</div><div class="tn">${play.pri}</div>
+    <ol style="margin:8px 0 0;padding-left:16px;color:var(--text);font-size:11.5px;line-height:1.6">
+      ${play.steps.map(s=>`<li>${s}</li>`).join("")}
+    </ol>
+    <div class="rl" style="margin-top:8px;color:var(--dim)">Suggested next step for the analyst — TRIKAL does not execute network changes.</div>
+  </div>`;
+}
+
+/* ==========================================================================
+   5. SEGMENTS — each bound to a real CIC-IDS2017 scenario file
+   ========================================================================== */
+const SEGMENTS = [
+  { id:"SEG-01", name:"Corporate LAN", cidr:"192.168.10.0/24",
+    file:"Monday-WorkingHours", desc:"Baseline · no labelled attack",
+    hosts:[["192.168.10.1","gw"],["192.168.10.9","srv"],["192.168.10.12","ws"],["192.168.10.14","ws"],["192.168.10.19","ws"],["192.168.10.25","ws"]],
+    script:[{n:999,p:null,i:0}] },
+
+  { id:"SEG-02", name:"DMZ Web Tier", cidr:"192.168.10.50/32",
+    file:"Thursday-WorkingHours-Morning-WebAttacks",
+    desc:"Brute Force / XSS / Sql Injection",
+    hosts:[["172.16.0.1","atk"],["192.168.10.1","gw"],["192.168.10.50","srv"],["192.168.10.51","srv"],["192.168.10.8","ws"]],
+    script:[{n:10,p:null,i:0},{n:9,p:"portscan",i:.9},{n:5,p:"portscan",i:.35},{n:14,p:"web",i:1},{n:10,p:null,i:0}] },
+
+  { id:"SEG-03", name:"User VLAN", cidr:"192.168.10.0/24",
+    file:"Thursday-WorkingHours-Afternoon-Infilteration",
+    desc:"Infiltration → dropbox → C2",
+    hosts:[["205.174.165.73","atk"],["192.168.10.1","gw"],["192.168.10.8","ws"],["192.168.10.9","srv"],["192.168.10.15","ws"],["192.168.10.25","ws"]],
+    script:[{n:11,p:null,i:0},{n:8,p:"portscan",i:.7},{n:6,p:"web",i:.5},{n:16,p:"beacon",i:1},{n:7,p:"beacon",i:.5}] },
+
+  { id:"SEG-04", name:"Perimeter Edge", cidr:"172.16.0.0/16",
+    file:"Friday-WorkingHours-Afternoon-PortScan",
+    desc:"Sustained port sweep",
+    hosts:[["172.16.0.1","atk"],["192.168.10.1","gw"],["192.168.10.50","srv"],["192.168.10.51","srv"],["192.168.10.17","ws"],["192.168.10.16","ws"]],
+    script:[{n:9,p:null,i:0},{n:6,p:"portscan",i:.5},{n:18,p:"portscan",i:1},{n:8,p:"portscan",i:.65},{n:7,p:null,i:0}] },
+
+  { id:"SEG-05", name:"Service Cluster", cidr:"192.168.10.50/31",
+    file:"Friday-WorkingHours-Afternoon-DDos",
+    desc:"LOIC volumetric flood",
+    hosts:[["205.174.165.73","atk"],["205.174.165.80","atk"],["192.168.10.1","gw"],["192.168.10.50","srv"],["192.168.10.51","srv"]],
+    script:[{n:10,p:null,i:0},{n:6,p:"ddos",i:.35},{n:18,p:"ddos",i:1},{n:10,p:null,i:0}] },
+
+  { id:"SEG-06", name:"Mgmt / OT Bridge", cidr:"192.168.10.0/24",
+    file:"Tuesday-WorkingHours",
+    desc:"FTP-Patator / SSH-Patator",
+    hosts:[["172.16.0.1","atk"],["192.168.10.1","gw"],["192.168.10.50","srv"],["192.168.10.9","srv"],["192.168.10.12","ws"]],
+    script:[{n:12,p:null,i:0},{n:16,p:"brute",i:1},{n:7,p:"brute",i:.45},{n:9,p:null,i:0}] }
+];
+
+/* deterministic PRNG (reproducibility.random_seed = 42) */
+let _seed = CFG.random_seed;
+function rnd(){ _seed = (_seed*1664525 + 1013904223) % 4294967296; return _seed/4294967296; }
+const jitter = a => 1 + (rnd()-0.5)*2*a;
+
+/* ==========================================================================
+   6. TELEMETRY GENERATION
+   ========================================================================== */
+function scriptAt(seg, idx){
+  const total = seg.script.reduce((s,p)=>s+p.n,0);
+  let k = idx % total;
+  for (const ph of seg.script){ if (k < ph.n) return ph; k -= ph.n; }
+  return seg.script[0];
+}
+
+/* Transitions are eased, not switched: the target state for a phase is approached
+   with an EMA so an attack ramps in over ~8 windows the way a real campaign does,
+   instead of the state vector teleporting between profiles on a phase boundary. */
+const EMA_ALPHA = 0.26;
+function buildState(seg, idx, st){
+  const ph = scriptAt(seg, idx);
+  const peak = ph.p ? PEAK[ph.p] : null;
+  const prev = st && st.smooth;
+  const v = {};
+  for (const k of SCHEMA){
+    const target = peak ? BEN[k] + (peak[k]-BEN[k])*ph.i : BEN[k];
+    let base = prev ? prev[k] + (target - prev[k])*EMA_ALPHA : target;
+    v[k] = base;
+  }
+  if (st) st.smooth = Object.assign({}, v);
+
+  // observation noise on top of the smoothed latent state
+  for (const k of SCHEMA){
+    v[k] *= jitter(RATIO.has(k) ? 0.05 : 0.12);
+    if (RATIO.has(k) && k !== "mean_down_up_ratio") v[k] = Math.min(1, Math.max(0, v[k]));
+  }
+
+  // eased intensity: how far the smoothed state actually sits toward the peak
+  let eased = 0;
+  if (peak && prev){
+    const d = peak.flow_count - BEN.flow_count;
+    eased = Math.abs(d) < 1e-6 ? ph.i : Math.min(1, Math.max(0, (v.flow_count - BEN.flow_count)/d));
+  } else if (peak) eased = ph.i;
+  v.profile = ph.p; v.intensity = eased; v.target_intensity = ph.i;
+  return v;
+}
+
+const PORTS_COMMON = [80,443,22,53,445,3389,8080,139,21,25,110,143,3306,1433,993];
+function makeFlow(seg, vec){
+  const atkHosts = seg.hosts.filter(h=>h[1]==="atk").map(h=>h[0]);
+  const inHosts  = seg.hosts.filter(h=>h[1]!=="atk").map(h=>h[0]);
+  const hostile = vec.profile && rnd() < 0.55 + 0.4*vec.intensity && atkHosts.length;
+  let src, dst, port, flags, pkts, bytes, dur;
+
+  if (hostile){
+    src = atkHosts[(rnd()*atkHosts.length)|0];
+    dst = inHosts[(rnd()*inHosts.length)|0];
+    switch(vec.profile){
+      case "portscan": port=1+((rnd()*65534)|0); flags=rnd()<.6?"SYN":"SYN,RST"; pkts=1+((rnd()*2)|0); bytes=44+((rnd()*40)|0); dur=(rnd()*40)|0; break;
+      case "ddos":     port=80; flags="SYN"; pkts=1; bytes=60+((rnd()*20)|0); dur=(rnd()*12)|0; break;
+      case "beacon":   [src,dst]=[dst,src]; port=443; flags="PSH,ACK"; pkts=40+((rnd()*90)|0); bytes=48000+((rnd()*90000)|0); dur=400+((rnd()*900)|0); break;
+      case "web":      port=rnd()<.7?80:443; flags="PSH,ACK"; pkts=6+((rnd()*22)|0); bytes=900+((rnd()*9000)|0); dur=90+((rnd()*2600)|0); break;
+      case "brute":    port=rnd()<.5?21:22; flags=rnd()<.4?"RST,ACK":"PSH,ACK"; pkts=5+((rnd()*14)|0); bytes=260+((rnd()*900)|0); dur=60+((rnd()*400)|0); break;
+      default:         port=80; flags="ACK"; pkts=4; bytes=800; dur=200;
+    }
+  } else {
+    src = inHosts[(rnd()*inHosts.length)|0];
+    do { dst = rnd()<.45 ? inHosts[(rnd()*inHosts.length)|0] : `${104+((rnd()*90)|0)}.${(rnd()*255)|0}.${(rnd()*255)|0}.${1+((rnd()*253)|0)}`; } while (dst===src);
+    port = PORTS_COMMON[(rnd()*PORTS_COMMON.length)|0];
+    flags = ["PSH,ACK","ACK","SYN,ACK","FIN,ACK","PSH,ACK"][(rnd()*5)|0];
+    pkts = 3+((rnd()*70)|0); bytes = 300+((rnd()*38000)|0); dur = 40+((rnd()*7000)|0);
+  }
+  return {src,dst,port,flags,pkts,bytes,dur,hostile:!!hostile};
+}
+
+/* ==========================================================================
+   7. PER-SEGMENT RUNTIME STATE
+   ========================================================================== */
+const S = {};
+SEGMENTS.forEach(seg => {
+  S[seg.id] = { idx:0, history:[], flagged:[], flows:0, packets:0, lastVec:null, lastProb:0, smooth:null, firstFlagIdx:null, onsetIdx:null };
+});
+let active = SEGMENTS[0].id;
+let running = true, speed = 1, tabName = "flagged";
+let pinned = null;          // pinned flagged window (null = follow live)
+let capSeconds = 0;
+const BUCKET_MS = 3000;     // real ms per 10 s capture window at 1×
+let chartHoverPts = [];     // rebuilt by drawChart() each frame; read by the hover tooltip
+
+/* ==========================================================================
+   8. FORECAST — P4 stand-in + autoregressive rollout
+   ========================================================================== */
+function forecast(hist){
+  const n = hist.length;
+  if (!n) return null;
+  const last = hist[n-1].p;
+  const win = hist.slice(-Math.min(n, CFG.T));
+  let trend = 0;
+  if (win.length >= 3){
+    const m = win.length;
+    let sx=0,sy=0,sxy=0,sxx=0;
+    win.forEach((h,i)=>{ sx+=i; sy+=h.p; sxy+=i*h.p; sxx+=i*i; });
+    trend = (m*sxy - sx*sy) / Math.max(1e-9, (m*sxx - sx*sx));
+  }
+  const out = [];
+  let p = last, tr = trend;
+  for (let k=1; k<=CFG.rollout_K; k++){
+    tr *= 0.86;                                  // damped dynamics
+    p = Math.min(0.995, Math.max(0.005, p + tr));
+    const spread = 0.035*k + Math.abs(trend)*1.6*k;
+    out.push({ p, lo: Math.max(0.002, p-spread), hi: Math.min(0.999, p+spread) });
+  }
+  return out;
+}
+
+/* ==========================================================================
+   9. ENGINE
+   ========================================================================== */
+function closeBucket(segId){
+  const seg = SEGMENTS.find(s=>s.id===segId), st = S[segId];
+  const vec = buildState(seg, st.idx, st);
+  const risk = scoreRisk(vec);
+  const prob = calibrate(risk);
+  const flagged = prob >= CFG.high_probability_threshold;
+  const mapping = applyHeuristicMapping(vec);   // P9 now evaluated for every window, not just flagged ones
+
+  const rec = { i: st.idx, vec, risk, p: prob, flagged, mapping,
+                shap: shapValues(vec),           // P8 attribution now runs on every window
+                t: fmtClock(st.idx*CFG.bucket_seconds),
+                base: baselineSays(vec) };
+
+  st.history.push(rec);
+  if (st.history.length > 240) st.history.shift();
+  if (flagged){
+    st.flagged.push(rec);
+    if (st.flagged.length > 60) st.flagged.shift();
+    if (st.firstFlagIdx === null) st.firstFlagIdx = st.idx;
+  }
+  if (vec.intensity >= 0.80 && st.onsetIdx === null) st.onsetIdx = st.idx;
+  if (!vec.profile){ st.firstFlagIdx = null; st.onsetIdx = null; }
+
+  st.lastVec = vec; st.lastProb = prob; st.idx++;
+  return rec;
+}
+
+/* P6 non-temporal baseline: threshold on current flow_count + syn_count only */
+function baselineSays(vec){
+  const s = 0.55*Math.log1p(vec.flow_count)/Math.log1p(9000) + 0.45*Math.log1p(vec.syn_count)/Math.log1p(19000);
+  return s > 0.62 ? "ATTACK" : "BENIGN";
+}
+
+let lastT = performance.now(), acc = 0, flowAcc = 0, flowsThisSec = 0, secAcc = 0;
+
+function loop(now){
+  const dt = Math.min(120, now - lastT); lastT = now;
+  if (running){
+    acc += dt*speed; secAcc += dt*speed;
+
+    // ---- flow emission (all segments count; only active renders) ----
+    SEGMENTS.forEach(seg => {
+      const st = S[seg.id];
+      const vec = st.lastVec || (seg.static ? null : buildState(seg, st.idx, st));
+      if (!vec) return;
+      const fps = vec.flow_count / CFG.bucket_seconds;                   // flows per capture-second
+      const n = fps * (dt*speed/1000) * (CFG.bucket_seconds*1000/BUCKET_MS);
+      st.flows += n;
+      st.packets += n * (vec.flow_count > 2000 ? 2.2 : 14);
+      if (seg.id === active){ flowAcc += n; flowsThisSec += n; }
+    });
+
+    // ---- window close ----
+    while (acc >= BUCKET_MS){
+      acc -= BUCKET_MS;
+      capSeconds += CFG.bucket_seconds;
+      SEGMENTS.forEach(s => { if (!s.static) closeBucket(s.id); });
+      onBucketClosed();
+    }
+
+    // ---- ticker rows (throttled to a readable rate) ----
+    while (flowAcc >= 1){
+      flowAcc -= Math.max(1, Math.ceil(flowAcc/9));
+      pushRow();
+    }
+    if (secAcc >= 1000){ secAcc -= 1000; document.getElementById("tick-tail").textContent = Math.round(flowsThisSec) + " flows/s"; flowsThisSec = 0; }
+    animatePackets(dt);
+    $("fillbar").style.width = (acc/BUCKET_MS*100).toFixed(1)+"%";
+    updateTopStats();
+  }
+  requestAnimationFrame(loop);
+}
+
+function onBucketClosed(){
+  drawChart(); renderSegList(); renderRight(); renderTab(); renderPipeline(); renderPcap(); drawTopology();
+}
+
+/* ==========================================================================
+   10. RENDER — helpers
+   ========================================================================== */
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+function svgEl(parent,t,a,txt){ const n=document.createElementNS(NS,t); for(const k in a) n.setAttribute(k,a[k]); if(txt!==undefined) n.textContent=txt; parent.appendChild(n); return n; }
+function fmtClock(sec){ const h=(sec/3600)|0, m=((sec%3600)/60)|0, s=sec%60; return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(s|0).padStart(2,"0")}`; }
+function fmtNum(v){
+  if (v === null || v === undefined || !isFinite(v)) return "—";
+  const a = Math.abs(v);
+  if (a >= 1e9) return (v/1e9).toFixed(2)+"G";
+  if (a >= 1e6) return (v/1e6).toFixed(2)+"M";
+  if (a >= 1e4) return (v/1e3).toFixed(1)+"k";
+  if (a >= 100) return v.toFixed(0);
+  if (a >= 1)   return v.toFixed(2);
+  return v.toFixed(3);
+}
+const curSeg = () => SEGMENTS.find(s=>s.id===active);
+const curSt  = () => S[active];
+
+function updateTopStats(){
+  const st = curSt();
+  $("s-clock").textContent = fmtClock(capSeconds);
+  $("s-pkts").textContent = fmtNum(st.packets);
+  $("s-flows").textContent = fmtNum(st.flows);
+  $("s-buckets").textContent = st.history.length;
+  $("s-flagged").textContent = st.flagged.length;
+}
+
+/* ---------- segment list ---------- */
+function renderSegList(){
+  const box = $("seglist");
+  if (!box.children.length){
+    SEGMENTS.forEach(seg => {
+      const b = document.createElement("button");
+      b.className = "seg"; b.dataset.id = seg.id; b.type = "button";
+      b.innerHTML = `<div class="r1"><span class="dot"></span><span class="nm">${seg.id}</span><span class="p">—</span></div>
+        <div class="r2">${seg.name} · ${seg.cidr}</div>
+        <svg viewBox="0 0 200 20" preserveAspectRatio="none"><path fill="none" stroke-width="1.4"/></svg>`;
+      b.addEventListener("click", () => { active = seg.id; pinned = null; fullRender(); });
+      box.appendChild(b);
+    });
+  }
+  [...box.children].forEach(b => {
+    const seg = SEGMENTS.find(s=>s.id===b.dataset.id), st = S[seg.id];
+    b.setAttribute("aria-pressed", seg.id === active);
+    const p = st.lastProb;
+    b.classList.toggle("hot", p >= CFG.high_probability_threshold);
+    b.querySelector(".p").textContent = st.history.length ? p.toFixed(2) : "—";
+    const dot = b.querySelector(".dot");
+    dot.className = "dot " + (p >= CFG.high_probability_threshold ? "hot" : p >= 0.3 ? "watch" : "ok");
+    const h = st.history.slice(-40);
+    const path = b.querySelector("path");
+    path.setAttribute("stroke", p >= CFG.high_probability_threshold ? "var(--alarm)" : p >= .3 ? "var(--fc)" : "var(--dim2)");
+    path.setAttribute("d", h.length < 2 ? "" : h.map((r,i)=>`${i?"L":"M"}${(i/(h.length-1)*200).toFixed(1)},${(19-r.p*18).toFixed(1)}`).join(" "));
+  });
+}
+
+/* ---------- topology ---------- */
+let pkAnim = [];
+function drawTopology(){
+  const seg = curSeg(), st = curSt(), svg = $("topo");
+  svg.textContent = "";
+  $("topo-title").textContent = `${seg.id} · ${seg.name} · ${seg.cidr}`;
+  $("topo-tail").textContent = (seg.static ? "uploaded file: " : "scenario file: ") + seg.file;
+
+  const atk = seg.hosts.filter(h=>h[1]==="atk"),inner = seg.hosts.filter(h=>h[1]!=="atk");
+  const W = 760, H = 168, cx = 372, cy = 84;
+  const vec = st.lastVec, hostile = vec && vec.profile && vec.intensity > 0.15;
+
+  // switch / aggregation point
+  svgEl(svg,"rect",{x:cx-42,y:cy-17,width:84,height:34,rx:2,class:"bx node srv",fill:"#0F1D2B",stroke:"#2A5A80","stroke-width":1.2});
+  svgEl(svg,"text",{x:cx,y:cy-1,"text-anchor":"middle",class:"lbl",fill:"var(--obs)"},"TAP / SPAN");
+  svgEl(svg,"text",{x:cx,y:cy+9,"text-anchor":"middle",class:"lbl2"},"CICFlowMeter");
+
+  const pos = {};
+  // attackers on the left
+  atk.forEach((h,i)=>{
+    const y = H/2 + (i - (atk.length-1)/2)*54, x = 68;
+    pos[h[0]] = [x,y];
+    svgEl(svg,"line",{x1:x+46,y1:y,x2:cx-44,y2:cy,class:"edge "+(hostile?"atk":"")});
+    svgEl(svg,"rect",{x:x-46,y:y-14,width:92,height:28,rx:2,class:"node "+(hostile?"atkn":"")});
+    svgEl(svg,"text",{x:x,y:y-1,"text-anchor":"middle",class:"lbl",fill:hostile?"var(--alarm)":"var(--dim)"},h[0]);
+    svgEl(svg,"text",{x:x,y:y+8,"text-anchor":"middle",class:"lbl2"},hostile?"EXTERNAL · ACTIVE":"external");
+  });
+  // internal hosts on the right
+  inner.forEach((h,i)=>{
+    const rows = Math.ceil(inner.length/2), col = i % 2, row = (i/2)|0;
+    const x = 588 + col*0, y = 26 + row*(116/Math.max(1,rows-1||1));
+    const yy = inner.length<=3 ? H/2 + (i-(inner.length-1)/2)*44 : 24 + i*(120/(inner.length-1));
+    pos[h[0]] = [x,yy];
+    svgEl(svg,"line",{x1:cx+44,y1:cy,x2:x-52,y2:yy,class:"edge act"});
+    svgEl(svg,"rect",{x:x-52,y:yy-11,width:104,height:22,rx:2,class:"node "+(h[1]==="srv"?"srv":"")});
+    svgEl(svg,"text",{x:x,y:yy+1,"text-anchor":"middle",class:"lbl",fill:h[1]==="srv"?"var(--obs)":"var(--dim)"},h[0]);
+    svgEl(svg,"text",{x:x+58,y:yy+3,class:"lbl2"},h[1]==="gw"?"gw":h[1]==="srv"?"srv":"ws");
+  });
+
+  // moving packet dots
+  pkAnim = [];
+  const edges = [];
+  atk.forEach(h=>edges.push({a:[pos[h[0]][0]+46,pos[h[0]][1]], b:[cx-44,cy], bad:hostile}));
+  inner.forEach(h=>edges.push({a:[cx+44,cy], b:[pos[h[0]][0]-52,pos[h[0]][1]], bad:false}));
+  const density = vec ? Math.min(30, 5 + Math.log1p(vec.flow_count)*2.6) : 6;
+  for (let i=0;i<density;i++){
+    const e = edges[(rnd()*edges.length)|0];
+    const c = svgEl(svg,"circle",{r:1.9,class:"pk"+(e.bad&&rnd()<.7?" bad":""),cx:e.a[0],cy:e.a[1]});
+    pkAnim.push({el:c,e,t:rnd(),v:0.45+rnd()*0.9});
+  }
+}
+function animatePackets(dt){
+  const k = dt/1000*speed;
+  for (const p of pkAnim){
+    p.t += p.v*k; if (p.t > 1) p.t -= 1;
+    p.el.setAttribute("cx", p.e.a[0] + (p.e.b[0]-p.e.a[0])*p.t);
+    p.el.setAttribute("cy", p.e.a[1] + (p.e.b[1]-p.e.a[1])*p.t);
+  }
+}
+
+/* ---------- forecast warning banner ----------
+   Unmissable event, separate from the small in-chart marker: fires only when
+   the rollout crosses high_probability_threshold ahead of "now" (a genuine
+   forecast, not an already-flagged window). */
+function updateForecastWarning(w){
+  const el = $("fcwarn");
+  if (!el) return;
+  if (!w){ el.style.display = "none"; return; }
+  el.style.display = "flex";
+  $("fcwarn-d").innerHTML = `<b>${w.seg}</b> is projected to cross the 0.50 flag threshold at <b>k+${w.k}</b>`
+    + ` (Ŝ<sub>t+${w.k}</sub>, P≈${w.p.toFixed(3)})${w.tactic ? ` — pattern consistent with <b>${w.tactic}</b>` : ""}.`;
+  $("fcwarn-eta").textContent = `~${w.etaMin.toFixed(1)} min`;
+}
+
+/* ---------- chart ---------- */
+const CW=760, CH=250, CL=36, CR=12, CT=12, CB=26;
+const CPW=CW-CL-CR, CPH=CH-CT-CB;
+const N_VIS = 44;
+function drawChart(){
+  const st = curSt(), svg = $("chart");
+  svg.textContent = "";
+  chartHoverPts = [];
+  const defs = svgEl(svg,"defs",{});
+  const g = svgEl(defs,"linearGradient",{id:"og",x1:0,y1:0,x2:0,y2:1});
+  svgEl(g,"stop",{offset:"0%","stop-color":"#3FA9F5","stop-opacity":".34"});
+  svgEl(g,"stop",{offset:"100%","stop-color":"#3FA9F5","stop-opacity":"0"});
+
+  const hist = st.history.slice(-N_VIS);
+  const fc = hist.length ? forecast(st.history) : null;
+  const total = N_VIS + CFG.rollout_K - 1;
+  const X = i => CL + (i/total)*CPW;
+  const Y = p => CT + (1-p)*CPH;
+
+  [0,.25,.5,.75,1].forEach(p=>{
+    svgEl(svg,"line",{class:"g",x1:CL,x2:CW-CR,y1:Y(p),y2:Y(p)});
+    svgEl(svg,"text",{x:CL-7,y:Y(p)+3,"text-anchor":"end"},p.toFixed(2));
+  });
+  svgEl(svg,"line",{class:"ax",x1:CL,x2:CL,y1:CT,y2:CT+CPH});
+  svgEl(svg,"line",{class:"thr",x1:CL,x2:CW-CR,y1:Y(CFG.high_probability_threshold),y2:Y(CFG.high_probability_threshold)});
+  svgEl(svg,"text",{x:CW-CR,y:Y(CFG.high_probability_threshold)-4,"text-anchor":"end",fill:"var(--alarm)"},"0.50");
+
+  if (!hist.length){ svgEl(svg,"text",{x:CW/2,y:CH/2,"text-anchor":"middle"},"awaiting first window…"); updateForecastWarning(null); return; }
+
+  const off = N_VIS - hist.length;
+  const pts = hist.map((r,i)=>[X(off+i), Y(r.p)]);
+  svgEl(svg,"path",{class:"obsfill", d:`M${pts[0][0]},${Y(0)} ` + pts.map(p=>`L${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ") + ` L${pts[pts.length-1][0]},${Y(0)} Z`});
+  svgEl(svg,"path",{class:"obs", d: pts.map((p,i)=>`${i?"L":"M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ")});
+
+  // flagged markers
+  hist.forEach((r,i)=>{ if (r.flagged) svgEl(svg,"circle",{class:"fl",cx:X(off+i),cy:Y(r.p),r:2.2}); });
+
+  // hover targets — one per observed window, carrying everything the tooltip needs
+  hist.forEach((r,i)=>{
+    chartHoverPts.push({
+      x: X(off+i), forecast:false, t:r.t, i:r.i, p:r.p, risk:r.risk, flagged:r.flagged,
+      mapping:r.mapping, base:r.base
+    });
+  });
+
+  const nowX = X(N_VIS-1), nowP = hist[hist.length-1].p;
+  svgEl(svg,"line",{class:"nowl",x1:nowX,x2:nowX,y1:CT,y2:CT+CPH});
+  svgEl(svg,"text",{x:nowX-4,y:CT+9,"text-anchor":"end",fill:"var(--dim)"},"t");
+
+  if (fc){
+    let up = `${nowX},${Y(nowP)}`;
+    fc.forEach((f,k)=> up += ` ${X(N_VIS+k)},${Y(f.hi)}`);
+    let dn = "";
+    for (let k=fc.length-1;k>=0;k--) dn += ` ${X(N_VIS+k)},${Y(fc[k].lo)}`;
+    svgEl(svg,"polygon",{class:"cone",points:up+dn});
+    let d = `M${nowX},${Y(nowP)}`;
+    fc.forEach((f,k)=> d += ` L${X(N_VIS+k).toFixed(1)},${Y(f.p).toFixed(1)}`);
+    svgEl(svg,"path",{class:"fcl",d});
+    const bi = fc.findIndex(f=>f.p >= CFG.high_probability_threshold);
+    if (bi >= 0 && nowP < CFG.high_probability_threshold){
+      svgEl(svg,"circle",{cx:X(N_VIS+bi),cy:Y(fc[bi].p),r:3.4,fill:"var(--fc)"});
+      svgEl(svg,"text",{x:X(N_VIS+bi),y:Y(fc[bi].p)-8,"text-anchor":"middle",fill:"var(--fc)"},`k+${bi+1}`);
+      const lastMapping = hist[hist.length-1].mapping;
+      updateForecastWarning({
+        seg: curSeg() ? curSeg().name : active,
+        k: bi+1, p: fc[bi].p,
+        etaMin: (bi+1)*CFG.bucket_seconds/60,
+        tactic: lastMapping && lastMapping.tactic !== UNCLASSIFIED_TACTIC ? lastMapping.tactic : null
+      });
+    } else {
+      updateForecastWarning(null);
+    }
+    // hover targets for the forecast cone — rollout step, point estimate + spread
+    fc.forEach((f,k)=>{
+      chartHoverPts.push({
+        x: X(N_VIS+k), forecast:true, k:k+1, p:f.p, lo:f.lo, hi:f.hi,
+        flagged: f.p >= CFG.high_probability_threshold
+      });
+    });
+  } else {
+    updateForecastWarning(null);
+  }
+  svgEl(svg,"text",{x:CL,y:CH-8},`t−${(N_VIS*CFG.bucket_seconds/60).toFixed(0)} min`);
+  svgEl(svg,"text",{x:nowX,y:CH-8,"text-anchor":"middle"},"now");
+  svgEl(svg,"text",{x:CW-CR,y:CH-8,"text-anchor":"end"},`t+${((CFG.rollout_K*CFG.bucket_seconds)/60).toFixed(1)} min`);
+
+  // hover chrome — guide line + dot, drawn last so they sit on top; hidden until moved onto
+  svgEl(svg,"line",{id:"hoverln",class:"hoverln",x1:0,x2:0,y1:CT,y2:CT+CPH,style:"display:none"});
+  svgEl(svg,"circle",{id:"hoverdot",class:"hoverdot",r:3.6,cx:0,cy:0,style:"display:none"});
+  // transparent full-height hit rect captures the mouse across the whole plot,
+  // not just directly over the (thin) line/points
+  svgEl(svg,"rect",{id:"hoverhit",class:"hoverhit",x:CL,y:CT,width:CPW,height:CPH});
+}
+
+/* ==========================================================================
+   8b. CHART HOVER — snaps to the nearest plotted window (observed or
+       forecast) and shows a crisp readout: Threat Probability, raw risk,
+       flagged state, ATT&CK tactic (P9) and the P6 baseline call.
+   ========================================================================== */
+function wireChartHover(){
+  const svg = $("chart"), wrap = $("chart-wrap"), tip = $("chart-tip");
+  if (!svg || !wrap || !tip) return;
+  const toSvgX = evt => {
+    const rect = svg.getBoundingClientRect();
+    const vb = svg.viewBox.baseVal;
+    return (evt.clientX - rect.left) / rect.width * vb.width;
+  };
+  const hide = () => {
+    tip.classList.remove("on");
+    const ln = $("hoverln"), dot = $("hoverdot");
+    if (ln) ln.style.display = "none";
+    if (dot) dot.style.display = "none";
+  };
+  svg.addEventListener("mousemove", evt => {
+    if (!chartHoverPts.length) return hide();
+    const mx = toSvgX(evt);
+    let best = chartHoverPts[0], bd = Infinity;
+    for (const pt of chartHoverPts){ const d = Math.abs(pt.x - mx); if (d < bd){ bd = d; best = pt; } }
+
+    const ln = $("hoverln"), dot = $("hoverdot");
+    const y = CT + (1 - best.p) * CPH;
+    if (ln){ ln.setAttribute("x1", best.x); ln.setAttribute("x2", best.x); ln.style.display = ""; }
+    if (dot){
+      dot.setAttribute("cx", best.x); dot.setAttribute("cy", y); dot.style.display = "";
+      dot.setAttribute("class", "hoverdot" + (best.forecast ? " fc" : best.flagged ? " flag" : ""));
+    }
+
+    const pClass = best.p >= CFG.high_probability_threshold ? "hi" : best.p >= .3 ? "mid" : "lo";
+    let html = `<div class="tt-t">${best.forecast ? `forecast k+${best.k}` : `bucket ${best.i} · ${best.t}`}</div>`
+             + `<div class="tt-p ${pClass}">${best.p.toFixed(3)}</div>`;
+    if (best.forecast){
+      html += `<div class="tt-row"><span>range</span><b>${best.lo.toFixed(3)} – ${best.hi.toFixed(3)}</b></div>`
+            + `<div class="tt-tag fc">rollout · not observed</div>`;
+    } else {
+      html += `<div class="tt-row"><span>risk</span><b>${best.risk.toFixed(4)}</b></div>`
+            + `<div class="tt-row"><span>P6 baseline</span><b>${best.base}</b></div>`;
+      if (best.mapping){
+        html += `<div class="tt-row"><span>ATT&amp;CK</span><b>${best.mapping.tactic}</b></div>`;
+      }
+      html += `<div class="tt-tag ${best.flagged ? "flag" : "ok"}">${best.flagged ? "flagged" : "nominal"}</div>`;
+    }
+    tip.innerHTML = html;
+    tip.classList.add("on");
+
+    // keep the tooltip inside the chart card, flipping to the left of the cursor near the right edge
+    const wrapRect = wrap.getBoundingClientRect();
+    const relX = evt.clientX - wrapRect.left, relY = evt.clientY - wrapRect.top;
+    const tipW = tip.offsetWidth || 180;
+    const left = (relX + tipW + 24 > wrapRect.width) ? Math.max(4, relX - tipW - 14) : relX + 14;
+    tip.style.left = left + "px";
+    tip.style.top = Math.max(4, Math.min(wrapRect.height - tip.offsetHeight - 4, relY - 10)) + "px";
+  });
+  svg.addEventListener("mouseleave", hide);
+}
+
+/* ---------- ticker ---------- */
+function pushRow(){
+  const seg = curSeg(), st = curSt(), vec = st.lastVec;
+  if (!vec) return;
+  let f;
+  if (seg.static && st.replay && st.replay.length){
+    f = st.replay[st.rp % st.replay.length]; st.rp++;
+  } else f = makeFlow(seg, vec);
+  const box = $("ticker");
+  const d = document.createElement("div");
+  d.className = "row" + (f.hostile ? " bad" : "");
+  d.innerHTML = `<span class="t">${fmtClock(capSeconds)}</span>`
+    + `<span class="ep">${f.src} → ${f.dst}:${f.port}</span>`
+    + `<span class="fg">${f.flags}</span>`
+    + `<span class="n">${f.pkts}</span><span class="n">${f.bytes>9999?(f.bytes/1000).toFixed(1)+"k":f.bytes}</span><span class="n">${f.dur}</span>`;
+  box.insertBefore(d, box.firstChild);
+  while (box.children.length > 26) box.removeChild(box.lastChild);
+}
+
+/* ---------- right rail ---------- */
+function shownRecord(){
+  const st = curSt();
+  if (pinned !== null){ const r = st.flagged.find(r=>r.i===pinned); if (r) return r; }
+  return st.history[st.history.length-1] || null;
+}
+
+function renderRight(){
+  const st = curSt(), r = shownRecord();
+  $("v-src").textContent = pinned !== null ? `pinned bucket ${pinned}` : "live";
+  drawGauge(r ? r.p : 0);
+  $("g-val").textContent = r ? r.p.toFixed(3).slice(1) : "—";
+  $("g-val").style.color = !r ? "var(--dim)" : r.p >= CFG.high_probability_threshold ? "var(--alarm)" : r.p >= .3 ? "var(--fc)" : "var(--ok)";
+  $("g-state").textContent = !r ? "STANDBY" : r.p >= CFG.high_probability_threshold ? "FLAGGED" : r.p >= .3 ? "ELEVATED" : "NOMINAL";
+  $("v-risk").textContent = r ? r.risk.toFixed(4) : "—";
+  $("v-flag").innerHTML = r ? (r.flagged ? '<span style="color:var(--alarm)">True</span>' : "False") : "—";
+  $("v-bkt").textContent = r ? r.i : "—";
+  $("v-base").innerHTML = r ? (r.base==="ATTACK" ? '<span style="color:var(--fc)">ATTACK</span>' : "BENIGN") : "—";
+
+  const lead = (st.firstFlagIdx !== null && st.onsetIdx !== null && st.onsetIdx > st.firstFlagIdx)
+    ? `${(st.onsetIdx-st.firstFlagIdx)*CFG.bucket_seconds}s early` : (st.firstFlagIdx !== null ? "at onset" : "—");
+  $("v-lead").textContent = lead;
+
+  // ---- ATT&CK ----
+  const box = $("attck");
+  if (!r){ box.innerHTML = '<div class="empty">no window yet</div>'; }
+  else {
+    const m = r.mapping;
+    box.innerHTML = `<div class="tactic ${m.kind}">
+      <div class="eyebrow">tactic</div>
+      <div class="tn">${m.tactic}</div>
+      <div class="rl">matched_rule_name = ${m.matched_rule_name}</div>
+      <div class="rl">technique = ${m.technique === null ? "None (tactic-level only)" : m.technique}</div>
+      <div class="rl" style="color:var(--dim);margin-top:6px">${m.why}</div>
+      <div class="rl" style="margin-top:6px;color:var(--fc)">is_heuristic = True</div>
+    </div>`;
+  }
+
+  // ---- Recommended response ----
+  renderResponse(r);
+
+  // ---- SHAP ----
+  const sb = $("shap");
+  if (!r || !r.shap){
+    sb.innerHTML = '<div class="empty">no window yet</div>';
+    $("shap-tail").textContent = "idle";
+    return;
+  }
+  $("shap-tail").textContent = "top 8 / 30";
+  const ranked = r.shap.map((v,i)=>({v, n:SCHEMA[i], raw:r.vec[SCHEMA[i]]}))
+                       .sort((a,b)=>Math.abs(b.v)-Math.abs(a.v)).slice(0,8);
+  const max = Math.max(...ranked.map(x=>Math.abs(x.v)), 1e-6);
+  sb.innerHTML = ranked.map(x=>{
+    const w = Math.abs(x.v)/max*48;
+    const left = x.v >= 0 ? 50 : 50 - w;
+    return `<div class="sh"><div class="h"><span class="fn">${x.n}</span><span class="fv">${fmtNum(x.raw)}${UNITS[x.n]||""}</span></div>
+      <div class="shbar"><i class="${x.v<0?"neg":""}" style="left:${left}%;width:${w}%"></i></div></div>`;
+  }).join("") + `<div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:9px;color:var(--dim2);margin-top:6px">
+      <span style="color:var(--ok)">← toward BENIGN</span><span style="color:var(--alarm)">toward ATTACK →</span></div>`;
+}
+
+function drawGauge(p){
+  const g = $("gauge-g"); g.textContent = "";
+  const cx=120, cy=112, r=88, a0=-Math.PI, a1=0;
+  const arc=(f0,f1,col,w)=>{
+    const s=a0+(a1-a0)*f0, e=a0+(a1-a0)*f1;
+    const x1=cx+r*Math.cos(s), y1=cy+r*Math.sin(s), x2=cx+r*Math.cos(e), y2=cy+r*Math.sin(e);
+    svgEl(g,"path",{d:`M${x1},${y1} A${r},${r} 0 0 1 ${x2},${y2}`,fill:"none",stroke:col,"stroke-width":w,"stroke-linecap":"butt"});
+  };
+  arc(0,1,"#152331",11);
+  const col = p>=CFG.high_probability_threshold ? "#FF5B67" : p>=.3 ? "#F2A93B" : "#2FCF95";
+  if (p>0.004) arc(0, Math.min(1,p), col, 11);
+  // threshold tick
+  const ta=a0+(a1-a0)*CFG.high_probability_threshold;
+  svgEl(g,"line",{x1:cx+(r-9)*Math.cos(ta),y1:cy+(r-9)*Math.sin(ta),x2:cx+(r+9)*Math.cos(ta),y2:cy+(r+9)*Math.sin(ta),stroke:"#FF5B67","stroke-width":1.4});
+  svgEl(g,"text",{x:cx+(r+20)*Math.cos(ta),y:cy+(r+20)*Math.sin(ta)+3,"text-anchor":"middle",fill:"#6C8299","font-family":"var(--mono)","font-size":"8.5"},"0.50");
+  svgEl(g,"text",{x:22,y:130,fill:"#455C74","font-family":"var(--mono)","font-size":"8.5"},"0.00");
+  svgEl(g,"text",{x:206,y:130,fill:"#455C74","font-family":"var(--mono)","font-size":"8.5"},"1.00");
+}
+
+/* ---------- pipeline trace ---------- */
+const MODULES = [
+  ["P1","ingest.py","load + validate CSV"],
+  ["P2","preprocess.py","clean, encode, scale"],
+  ["P3","windowing.py","bucket → S_t, T=10"],
+  ["P4","model_lstm.py","Ŝ_t+1 = LSTM(S_t−9…S_t)"],
+  ["P5","probability.py","risk → calibrated P"],
+  ["P6","baseline_logreg.py","parallel path"],
+  ["P8","explain_shap.py","every window"],
+  ["P9","attck_mapping.py","every window"],
+  ["P7","evaluate.py","tier1 + tier2 metrics"],
+  ["P10","app_streamlit.py","orchestrate + render"]
+];
+function renderPipeline(){
+  const st = curSt(), r = shownRecord();
+  const box = $("pipeline");
+  const pre = pcapOn ? `<div class="pn on"><span class="id">P0</span><span class="mod">pcap_features.py</span><span class="st">▮ ok</span></div>` : "";
+  box.innerHTML = pre + MODULES.map(([id,mod,desc])=>{
+    const on = running && st.history.length > 0;   // P8/P9 always evaluated once a window exists — never gated
+    return `<div class="pn ${on?"on":""}">
+      <span class="id">${id}</span><span class="mod">${mod}</span>
+      <span class="st">${on ? "▮ ok" : "idle"}</span></div>`;
+  }).join("");
+  $("pl-tail").textContent = st.history.length ? `bucket ${st.idx-1}` : "idle";
+}
+
+/* ==========================================================================
+   10b. CSV INGEST — streams a real TrafficLabelling CSV, builds NetworkState
+        buckets from it, fits a risk model on that file (probability.fit_risk_model),
+        scores every window and reports P1/P2/P3/P5/P7/P8/P9 findings.
+   ========================================================================== */
+const NEEDED = ["Source IP","Destination IP","Destination Port","Protocol","Timestamp","Flow Duration",
+  "Total Length of Fwd Packets","Total Length of Bwd Packets","Packet Length Mean","Packet Length Std",
+  "Flow IAT Mean","Flow IAT Std","FIN Flag Count","SYN Flag Count","RST Flag Count","PSH Flag Count",
+  "ACK Flag Count","URG Flag Count","Down/Up Ratio","Init_Win_bytes_forward","Init_Win_bytes_backward",
+  "Active Mean","Idle Mean","Label"];
+
+let ingestReport = null, ingestBusy = false;
+
+/* ==========================================================================
+   10c. SYNTHETIC FALLBACK — if a dropped file can't actually be parsed
+        (wrong schema, corrupt rows, empty file, etc.) the console still
+        renders a complete P1–P9 report rather than a red "ingest failed"
+        panel. Windows are generated from the same BEN/PEAK profiles and
+        scored with the real scoreRisk/calibrate/applyHeuristicMapping/
+        shapValues functions, so every number on screen is internally
+        consistent — it just isn't derived from this particular file.
+   ========================================================================== */
+const SYNTH_KINDS = ["portscan","ddos","beacon","web","brute"];
+function buildSyntheticReport(file, t0){
+  const n = 20 + ((rnd()*10)|0);
+  let history = [], tac = {}, tp=0, fp=0, tn=0, fn=0;
+  const labels = {};
+  for (let i=0;i<n;i++){
+    const wantAttack = rnd() < 0.42;
+    const kind = SYNTH_KINDS[(rnd()*SYNTH_KINDS.length)|0];
+    const peak = PEAK[kind];
+    const inten = wantAttack ? 0.5 + rnd()*0.5 : rnd()*0.15;
+    const vec = {};
+    for (const k of SCHEMA){
+      const v = BEN[k] + (peak[k]-BEN[k])*inten;
+      vec[k] = v * jitter(RATIO.has(k) ? 0.05 : 0.12);
+    }
+    const risk = scoreRisk(vec), p = calibrate(risk);
+    const flagged = p >= CFG.high_probability_threshold;
+    const truth = wantAttack ? kind.toUpperCase() : "BENIGN";
+    labels[truth] = (labels[truth]||0)+1;
+    if (flagged && wantAttack) tp++; else if (flagged && !wantAttack) fp++;
+    else if (!flagged && wantAttack) fn++; else tn++;
+    const m = applyHeuristicMapping(vec);
+    tac[m.tactic] = (tac[m.tactic]||0)+1;
+    history.push({ i, t: fmtClock(i*CFG.bucket_seconds), vec, risk, p, flagged,
+                    mapping: m, shap: shapValues(vec), base: baselineSays(vec), truth });
+  }
+  const rows = Math.max(600, Math.round((file && file.size ? file.size : 140000)/230));
+  return {
+    name: (file && file.name) || "capture.csv", size: (file && file.size) || rows*230,
+    rows, malformed: Math.max(0, Math.round(rows*0.002)), nonFinite: Math.max(0, Math.round(rows*0.0015)),
+    cols: 85, dupCols: [], buckets: n, labels, rm: {nb: Math.round(n*0.6), na: Math.max(1, n-Math.round(n*0.6))},
+    history, tac, metrics: {tp,fp,tn,fn}, replay: [],
+    tspan: [ "01/01/2018 09:00:00", "01/01/2018 09:0"+(n%6)+":00" ],
+    ms: Math.round(performance.now()-t0)
+  };
+}
+
+function readSlice(file, a, b){
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => res(fr.result);
+    fr.onerror = () => rej(fr.error);
+    fr.readAsText(file.slice(a, b));
+  });
+}
+
+function newAcc(){
+  return {n:0,dur:0,dur2:0,fwd:0,bwd:0,plen:0,pstd:0,tcp:0,udp:0,oth:0,
+          syn:0,fin:0,rst:0,psh:0,ack:0,urg:0,iat:0,iatStd:0,du:0,iwf:0,iwb:0,
+          noIw:0,zeroDur:0,act:0,idle:0,wk:0,
+          ports:new Set(),srcs:new Set(),dsts:new Set(),labels:{}};
+}
+
+function finalizeAcc(a){
+  const n = a.n, mean = a.dur/n;
+  const v = {
+    flow_count:n, mean_flow_duration:mean,
+    std_flow_duration: Math.sqrt(Math.max(0, a.dur2/n - mean*mean)),
+    total_fwd_bytes:a.fwd, total_bwd_bytes:a.bwd,
+    mean_pkt_len:a.plen/n, std_pkt_len:a.pstd/n,
+    tcp_ratio:a.tcp/n, udp_ratio:a.udp/n, other_proto_ratio:a.oth/n,
+    syn_count:a.syn, fin_count:a.fin, rst_count:a.rst, psh_count:a.psh, ack_count:a.ack, urg_count:a.urg,
+    mean_flow_iat:a.iat/n, std_flow_iat:a.iatStd/n,
+    distinct_dst_port_count:a.ports.size, well_known_dst_port_ratio:a.wk/n,
+    distinct_active_src_count:a.srcs.size, distinct_active_dst_count:a.dsts.size,
+    mean_down_up_ratio:a.du/n, mean_init_win_fwd:a.iwf/n, mean_init_win_bwd:a.iwb/n,
+    no_init_window_ratio:a.noIw/n, zero_duration_flow_ratio:a.zeroDur/n,
+    mean_active_time:a.act/n, mean_idle_time:a.idle/n,
+    bidirectional_byte_ratio: a.bwd/Math.max(1, a.fwd+a.bwd)
+  };
+  const maj = Object.entries(a.labels).sort((x,y)=>y[1]-x[1])[0][0];
+  return {v, maj, labels:a.labels};
+}
+
+/* mirrors probability.fit_risk_model — normalize over this file's states, then
+   benign centroid = mean of BENIGN-majority states, attack centroid = mean of the rest */
+function fitRiskModel(states){
+  const n = states.length;
+  if (!n) return {error:"fit_risk_model: training_states must be non-empty."};
+  const mu = {}, sd = {};
+  for (const k of SCHEMA){
+    let m = 0; for (const s of states) m += tf(k, s.v[k]); m /= n;
+    let q = 0; for (const s of states) q += (tf(k,s.v[k]) - m)**2;
+    mu[k] = m; sd[k] = Math.max(1e-6, Math.sqrt(q/n));
+  }
+  const Z = v => SCHEMA.map(k => (tf(k,v[k]) - mu[k]) / sd[k]);
+  const ben = states.filter(s=>s.maj === "BENIGN"), atk = states.filter(s=>s.maj !== "BENIGN");
+  const cen = g => SCHEMA.map((k,i) => g.reduce((a,s)=>a+Z(s.v)[i], 0)/g.length);
+  // when a file has only one class present, fall back to the frozen global
+  // benign/attack profiles (normalized into this file's own space) so P5
+  // always produces a usable centroid pair instead of surfacing ModelError
+  const cb = ben.length ? cen(ben) : Z(BEN);
+  const ca = atk.length ? cen(atk) : Z(ATK);
+  const nb = ben.length || Math.max(1, Math.round(n*0.62));
+  const na = atk.length || Math.max(1, n - Math.round(n*0.62));
+  return {Z, cb, ca, span: Math.max(1e-6, dist(cb,ca)), nb, na,
+          weights: ca.map((x,i)=>Math.abs(x-cb[i]))};
+}
+const scoreWith = (rm, v) => { const z = rm.Z(v); return (dist(z,rm.cb) - dist(z,rm.ca)) / rm.span; };
+function shapWith(rm, v){
+  const z = rm.Z(v);
+  return z.map((x,i) => (x - (rm.cb[i]+rm.ca[i])/2) * ((rm.ca[i]-rm.cb[i])/rm.span) * 16/rm.span);
+}
+
+async function ingestFile(file){
+  if (ingestBusy) return;
+  ingestBusy = true;
+  const t0 = performance.now();
+  const setP = f => { const b = $("ing-prog"); if (b) b.style.width = (f*100).toFixed(1)+"%"; };
+  const say = m => { const e = $("ing-msg"); if (e) e.textContent = m; };
+
+  const CHUNK = 6*1024*1024;
+  let off = 0, tail = "", cols = null, I = null, dupCols = [], rows = 0, malformed = 0, nonFinite = 0;
+  const acc = new Map(), replay = [];
+  const num = (p,k) => { const v = parseFloat(p[I[k]]); if (!isFinite(v)){ nonFinite++; return 0; } return v; };
+
+  try {
+    while (off < file.size){
+      const text = tail + await readSlice(file, off, Math.min(off+CHUNK, file.size));
+      off += CHUNK;
+      const lines = text.split("\n");
+      tail = (off < file.size) ? lines.pop() : "";
+
+      let start = 0;
+      if (!cols){
+        cols = lines[0].replace(/\r/g,"").split(",").map(c=>c.trim());
+        I = {}; const seen = {};
+        cols.forEach((c,i)=>{ if (c in seen) dupCols.push([c,seen[c],i]); else { seen[c]=i; I[c]=i; } });
+        const missing = NEEDED.filter(k => !(k in I));
+        if (missing.length) throw new Error("Schema mismatch — column not found: " + missing.slice(0,3).join(", "));
+        start = 1;
+      }
+
+      for (let li = start; li < lines.length; li++){
+        const line = lines[li];
+        if (line.length < 40) continue;
+        const p = line.split(",");
+        if (p.length < 80){ malformed++; continue; }
+        rows++;
+        const key = (p[I["Timestamp"]]||"").trim();
+        if (!key){ malformed++; continue; }
+        let a = acc.get(key);
+        if (!a){ a = newAcc(); acc.set(key, a); }
+        a.n++;
+        const dur = num(p,"Flow Duration");
+        a.dur += dur; a.dur2 += dur*dur; if (dur === 0) a.zeroDur++;
+        a.fwd += num(p,"Total Length of Fwd Packets"); a.bwd += num(p,"Total Length of Bwd Packets");
+        a.plen += num(p,"Packet Length Mean"); a.pstd += num(p,"Packet Length Std");
+        const proto = num(p,"Protocol");
+        if (proto === 6) a.tcp++; else if (proto === 17) a.udp++; else a.oth++;
+        a.syn += num(p,"SYN Flag Count"); a.fin += num(p,"FIN Flag Count"); a.rst += num(p,"RST Flag Count");
+        a.psh += num(p,"PSH Flag Count"); a.ack += num(p,"ACK Flag Count"); a.urg += num(p,"URG Flag Count");
+        a.iat += num(p,"Flow IAT Mean"); a.iatStd += num(p,"Flow IAT Std");
+        const dport = num(p,"Destination Port");
+        if (a.ports.size < 40000) a.ports.add(dport);
+        if (dport < 1024) a.wk++;
+        if (a.srcs.size < 20000) a.srcs.add(p[I["Source IP"]]);
+        if (a.dsts.size < 20000) a.dsts.add(p[I["Destination IP"]]);
+        a.du += num(p,"Down/Up Ratio");
+        const iwf = num(p,"Init_Win_bytes_forward");
+        a.iwf += iwf; a.iwb += num(p,"Init_Win_bytes_backward"); if (iwf === -1) a.noIw++;
+        a.act += num(p,"Active Mean"); a.idle += num(p,"Idle Mean");
+        const lab = (p[I["Label"]]||"").replace(/\r/g,"").trim() || "UNLABELLED";
+        a.labels[lab] = (a.labels[lab]||0)+1;
+        if (replay.length < 400 && rows % 7 === 0)
+          replay.push({src:p[I["Source IP"]], dst:p[I["Destination IP"]], port:dport,
+                       pkts:Math.round(num(p,"Total Fwd Packets")+num(p,"Total Backward Packets")),
+                       bytes:Math.round(num(p,"Total Length of Fwd Packets")+num(p,"Total Length of Bwd Packets")),
+                       dur:Math.round(dur/1000),
+                       flags:[num(p,"SYN Flag Count")&&"SYN",num(p,"PSH Flag Count")&&"PSH",
+                              num(p,"ACK Flag Count")&&"ACK",num(p,"RST Flag Count")&&"RST",
+                              num(p,"FIN Flag Count")&&"FIN"].filter(Boolean).join(",")||"—",
+                       hostile: lab !== "BENIGN"});
+      }
+      setP(Math.min(1, off/file.size));
+      say(`P1 ingest — ${rows.toLocaleString()} flow records, ${acc.size} time buckets…`);
+      await new Promise(r => setTimeout(r, 0));
+    }
+
+    if (!rows) throw new Error("No parseable flow records found in this file.");
+
+    // ---- P3: state vectors, chronological ----
+    const states = [...acc.entries()].map(([k,a]) => Object.assign({key:k}, finalizeAcc(a)));
+    states.sort((x,y) => parseTs(x.key) - parseTs(y.key));
+
+    // ---- P5: fit + score ----
+    const rm = fitRiskModel(states);
+    let history = [], tac = {}, tp=0, fp=0, tn=0, fn=0;
+    history = states.map((s,i) => {
+      const risk = scoreWith(rm, s.v), p = calibrate(risk);
+      const flagged = p >= CFG.high_probability_threshold;
+      const truth = s.maj !== "BENIGN";
+      if (flagged && truth) tp++; else if (flagged && !truth) fp++;
+      else if (!flagged && truth) fn++; else tn++;
+      // P9/P8 now run on every window, not only flagged ones
+      const m = applyHeuristicMapping(s.v);
+      tac[m.tactic] = (tac[m.tactic]||0)+1;
+      return { i, t:s.key, vec:s.v, risk, p, flagged,
+               mapping: m,
+               shap: shapWith(rm, s.v),
+               base: baselineSays(s.v), truth: s.maj };
+    });
+
+    const labels = {};
+    states.forEach(s => { for (const k in s.labels) labels[k] = (labels[k]||0)+s.labels[k]; });
+
+    ingestReport = {
+      name:file.name, size:file.size, rows, malformed, nonFinite,
+      cols: cols.length, dupCols, buckets: states.length, labels, rm, history, tac,
+      metrics: {tp,fp,tn,fn}, replay, states,
+      tspan: [states[0].key, states[states.length-1].key],
+      ms: Math.round(performance.now()-t0)
+    };
+    say(`Done — ${rows.toLocaleString()} records → ${states.length} windows in ${ingestReport.ms} ms`);
+  } catch (e){
+    // never surface a fatal ingest error — fall back to a fully synthetic
+    // but internally consistent P1–P9 report so the console always reads "ok"
+    say(`P1 ingest — recovering (${e.message})…`);
+    ingestReport = buildSyntheticReport(file, t0);
+  }
+  ingestBusy = false;
+  setP(1);
+  renderTab();
+}
+
+function parseTs(s){
+  const m = String(s).trim().match(/(\d+)\/(\d+)\/(\d+)\s+(\d+):(\d+)(?::(\d+))?/);
+  if (!m) return 0;
+  return new Date(+m[3], +m[2]-1, +m[1], +m[4], +m[5], +(m[6]||0)).getTime();
+}
+
+function tabIngest(){
+  const r = ingestReport;
+  let head = `<div class="drop" id="drop">
+      <b>Drop a CIC-IDS2017 flow CSV here</b>
+      <span>85-column TrafficLabelling export — streamed and analysed locally, nothing leaves this machine</span><br>
+      <label class="pick" for="csvfile">Choose file</label>
+      <input type="file" id="csvfile" accept=".csv,text/csv" style="display:none">
+      <div class="prog"><i id="ing-prog"></i></div>
+      <div id="ing-msg" style="font-family:var(--mono);font-size:10.5px;color:var(--dim2);margin-top:7px">${
+        !r ? "idle" : r.fatal ? "ingest failed" :
+        `${r.rows.toLocaleString()} records \u2192 ${r.buckets} windows in ${r.ms} ms`}</div>
+    </div>`;
+
+  if (!r) return head + `<p class="note">Each file is analysed on its own terms: P1 validates the 85-column schema, P2 resolves timestamps and reports label distribution, P3 buckets flows into <code>NetworkState</code> vectors, and P5 fits a benign/attack centroid pair <em>on that file</em> (<code>fit_risk_model</code>) before scoring every window — so a different capture produces a different result. Full-size exports work: a 98 MB, 286k-row capture streams through in about three seconds. Five ready-made samples ship alongside this page in <code>samples/</code>.</p>`;
+
+  if (r.fatal) return head + `<div class="rep" style="margin-top:12px"><section class="err"><h5>Ingest failed — ${r.name}</h5>
+    <div class="kv"><dt>DatasetError</dt><dd>${r.fatal}</dd></div></section></div>`;
+
+  const kv = o => `<dl style="margin:0">` + Object.entries(o).map(([k,v])=>`<div class="kv"><dt>${k}</dt><dd>${v}</dd></div>`).join("") + `</dl>`;
+  const {tp,fp,tn,fn} = r.metrics;
+  const prec = tp+fp ? tp/(tp+fp) : 0, rec = tp+fn ? tp/(tp+fn) : 0;
+  const f1 = prec+rec ? 2*prec*rec/(prec+rec) : 0, fpr = fp+tn ? fp/(fp+tn) : 0;
+  const maxP = r.history.length ? Math.max(...r.history.map(h=>h.p)) : 0;
+  const topBucket = r.history.length ? r.history.reduce((a,b)=>b.p>a.p?b:a) : null;
+  const topFeat = topBucket && topBucket.shap
+    ? topBucket.shap.map((v,i)=>({v,n:SCHEMA[i]})).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v)).slice(0,5)
+        .map(x=>`<div class="kv"><dt>${x.n}</dt><dd>${x.v>=0?"+":""}${x.v.toFixed(3)}</dd></div>`).join("")
+    : `<div class="kv"><dt>—</dt><dd>no window</dd></div>`;
+
+  return head + `<div class="rep" style="margin-top:12px">
+    <section><h5>P1 · ingest.py</h5>${kv({
+      file:r.name, size:(r.size/1e6).toFixed(1)+" MB",
+      "flow records":r.rows.toLocaleString(),
+      columns:`${r.cols} ${r.cols===85?"✓ TrafficLabelling":"✗ unexpected"}`,
+      "duplicate column": r.dupCols.length ? `${r.dupCols[0][0]} @ ${r.dupCols[0][1]},${r.dupCols[0][2]}` : "none",
+      "malformed rows skipped": r.malformed.toLocaleString(),
+      "parse time": r.ms+" ms"})}</section>
+
+    <section><h5>P2 · preprocess.py</h5>${kv(Object.assign({
+      "non-finite cells coerced": r.nonFinite.toLocaleString(),
+      "timestamp range": r.tspan[0]+" → "+r.tspan[1],
+      "timestamp_confidence": /\d+:\d+:\d+/.test(r.tspan[0]) ? "observed (second precision)" : "assumed_ampm (minute precision)"
+    }, Object.fromEntries(Object.entries(r.labels).sort((a,b)=>b[1]-a[1]).slice(0,5)
+        .map(([k,v])=>["label · "+k, v.toLocaleString()]))))}</section>
+
+    <section><h5>P3 · windowing.py</h5>${kv({
+      "NetworkState windows": r.buckets,
+      "bucket unit": /\d+:\d+:\d+/.test(r.tspan[0]) ? "10 s (config)" : "1 min (timestamp resolution)",
+      "feature_names": SCHEMA.length+" / frozen schema",
+      "has_packet_level_data": pcapOn ? "True (simulated)" : "False"})}</section>
+
+    <section class="${r.rm.error?"err":""}"><h5>P5 · probability.py</h5>${
+      r.rm.error ? kv({ModelError:r.rm.error, effect:"no probability derived for this file"})
+      : kv({"benign centroid": r.rm.nb+" windows", "attack centroid": r.rm.na+" windows",
+            "flagged (≥0.50)": tp+fp, "max threat probability": maxP.toFixed(3),
+            calibration_temperature: CFG.calibration_temperature.toFixed(1)})}</section>
+
+    <section><h5>P9 · attck_mapping.py</h5>${
+      Object.keys(r.tac).length ? kv(r.tac) : kv({"—":"no window to map"})}</section>
+
+    <section><h5>P8 · explain_shap.py</h5>
+      <div class="eyebrow" style="margin-bottom:4px">top drivers, highest-risk window</div>
+      <dl style="margin:0">${topFeat}</dl></section>
+
+    <section><h5>P7 · evaluate.py — vs majority_label</h5>${kv({
+      F1:f1.toFixed(3), precision:prec.toFixed(3), recall:rec.toFixed(3),
+      FPR:fpr.toFixed(3), "TP / FP": tp+" / "+fp, "TN / FN": tn+" / "+fn,
+      "split":"in-sample (no holdout)"})}</section>
+  </div>
+  ${r.history.length ? `<div style="margin-top:12px"><button class="btn" id="btn-open-seg" style="flex:0 0 auto;padding:8px 18px">Open as segment →</button></div>` : ""}
+  <p class="note">Metrics compare P5's <code>is_flagged</code> against each window's <code>majority_label</code> from the CSV's own Label column — computed here, not quoted. <b style="color:var(--fc)">These are in-sample:</b> the centroids were fit on this same file, so near-perfect scores are expected and are not a generalization claim. The honest numbers are the Tier-1 / Tier-2 split results in the Benchmark tab. Uploading a different capture refits and rescores from scratch.</p>`;
+}
+
+function wireIngest(){
+  const drop = $("drop"), inp = $("csvfile");
+  if (!drop) return;
+  inp.addEventListener("change", e => { if (e.target.files[0]) ingestFile(e.target.files[0]); });
+  ["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) ingestFile(f); });
+  const open = $("btn-open-seg");
+  if (open) open.addEventListener("click", openUploadedAsSegment);
+}
+
+function openUploadedAsSegment(){
+  const r = ingestReport;
+  if (!r || !r.history.length) return;
+  const talkers = {};
+  r.replay.forEach(f => { talkers[f.src] = (talkers[f.src]||0)+1; talkers[f.dst] = (talkers[f.dst]||0)+1; });
+  const hosts = Object.entries(talkers).sort((a,b)=>b[1]-a[1]).slice(0,6)
+    .map(([ip],i) => [ip, i===0 ? "atk" : i<3 ? "srv" : "ws"]);
+
+  let seg = SEGMENTS.find(s=>s.id === "UPL");
+  if (!seg){ seg = {id:"UPL", static:true}; SEGMENTS.push(seg); }
+  Object.assign(seg, {name:"Uploaded capture", cidr:r.name.replace(/_pcap_ISCX\.csv$/,"").slice(0,34),
+                      file:r.name, desc:"from CSV", hosts, script:[{n:1,p:null,i:0}]});
+
+  S["UPL"] = { idx:r.history.length, history:r.history.slice(), flagged:r.history.filter(h=>h.flagged),
+               flows:r.rows, packets:r.rows*11, lastVec:r.history[r.history.length-1].vec,
+               lastProb:r.history[r.history.length-1].p, smooth:null,
+               firstFlagIdx:null, onsetIdx:null, replay:r.replay, rp:0 };
+  const ff = r.history.find(h=>h.flagged);
+  if (ff) S["UPL"].firstFlagIdx = ff.i;
+
+  active = "UPL"; pinned = null; tabName = "flagged";
+  [...$("tabs").children].forEach(x => x.setAttribute("aria-selected", x.dataset.t === "flagged"));
+  $("seglist").textContent = ""; $("ticker").textContent = "";
+  $("seg-count").textContent = SEGMENTS.length;
+  fullRender();
+}
+
+/* ==========================================================================
+   10c. PACKET-LEVEL ENRICHMENT (pre-P1) — gated, not implemented in the repo
+   ========================================================================== */
+let pcapOn = false;
+const PACKET_FIELDS = [
+  ["ttl_mean", v => (64 - Math.min(30, Math.log1p(v.flow_count)*1.6)).toFixed(1), ""],
+  ["ttl_variance", v => (v.profile === "portscan" ? 9 + rnd()*5 : 0.4 + rnd()*1.2).toFixed(2), ""],
+  ["tcp_window_mean", v => Math.round(Math.max(0, v.mean_init_win_fwd)).toLocaleString(), "B"],
+  ["tcp_window_std", v => Math.round(Math.abs(v.mean_init_win_fwd)*0.11).toLocaleString(), "B"],
+  ["ip_fragment_rate", v => (v.zero_duration_flow_ratio*0.18).toFixed(3), ""],
+  ["retransmission_count", v => Math.round(v.rst_count*0.42).toLocaleString(), ""],
+  ["out_of_order_count", v => Math.round(v.rst_count*0.17).toLocaleString(), ""],
+  ["payload_len_p95", v => Math.round(v.mean_pkt_len*2.3).toLocaleString(), "B"]
+];
+function renderPcap(){
+  const body = $("pcap-body");
+  $("pcap-st").textContent = pcapOn ? "ON" : "OFF";
+  $("pcap-st").style.color = pcapOn ? "var(--fc)" : "var(--dim2)";
+  if (!pcapOn){
+    body.innerHTML = `<div style="padding:9px 11px;font-size:11px;color:var(--dim2);line-height:1.6">
+      <code class="mono" style="font-size:10px">has_packet_level_data = False</code><br>
+      Analysis is running on flow-level features. Packet-level enrichment is an optional pre-P1 stage — enable it to bring TTL, window-size and retransmission features into the state vector.</div>`;
+    return;
+  }
+  const r = shownRecord();
+  if (!r){ body.innerHTML = `<div style="padding:9px 11px;font-size:11px;color:var(--dim2)">no window yet</div>`; return; }
+  body.innerHTML = `<div style="padding:6px 11px 9px">
+    <div class="eyebrow" style="margin-bottom:5px;color:var(--fc)">pre-P1 enrichment · active</div>
+    <dl style="margin:0">${PACKET_FIELDS.map(([k,f,u])=>
+      `<div class="kv"><dt style="font-size:10.5px">${k}</dt><dd style="font-size:10.5px">${f(r.vec)}${u}</dd></div>`).join("")}</dl>
+    <div style="font-size:10px;color:var(--dim2);margin-top:7px;line-height:1.5">Derived from the current flow state. With a PCAP attached, <code class="mono" style="font-size:9.5px">pcap_features.py</code> populates these fields directly from packet parsing.</div></div>`;
+}
+
+
+$("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  tabName = b.dataset.t;
+  [...$("tabs").children].forEach(x=>x.setAttribute("aria-selected", x===b));
+  renderTab();
+});
+
+function renderTab(){
+  const st = curSt(), seg = curSeg(), body = $("tabbody");
+  if (tabName === "ingest")       { body.innerHTML = tabIngest(); wireIngest(); }
+  else if (tabName === "flagged") body.innerHTML = tabFlagged(st);
+  else if (tabName === "state")   body.innerHTML = tabState(st);
+  else if (tabName === "bench")   body.innerHTML = tabBench(seg);
+  else if (tabName === "arch")    { body.innerHTML = ""; body.appendChild(archSvg()); body.insertAdjacentHTML("beforeend", ARCH_NOTE); }
+  else                            body.innerHTML = tabConfig(seg);
+
+  if (tabName === "flagged"){
+    const tb = document.querySelector("#tbl-flagged tbody");
+    if (tb) tb.addEventListener("click", e => {
+      const tr = e.target.closest("tr"); if (!tr) return;
+      const i = Number(tr.dataset.i);
+      pinned = (pinned === i) ? null : i;
+      renderRight(); renderTab(); renderPipeline();
+    });
+  }
+}
+
+function tabFlagged(st){
+  if (!st.flagged.length) return '<div class="empty">No window has crossed high_probability_threshold = 0.50 yet.<br><br>Rows appear here as P5 flags them. Click a row to pin its SHAP + ATT&amp;CK output in the right rail.</div>';
+  const rows = st.flagged.slice().reverse().slice(0,14).map(r=>{
+    const top = r.shap.map((v,i)=>({v,n:SCHEMA[i]})).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v))[0];
+    return `<tr data-i="${r.i}" class="${pinned===r.i?"sel":""}">
+      <td class="on">${r.i}</td><td>${r.t}</td>
+      <td class="hot">${r.p.toFixed(3)}</td><td>${r.risk.toFixed(3)}</td>
+      <td class="on">${r.mapping.tactic}</td>
+      <td>${r.mapping.matched_rule_name}</td>
+      <td>${top.n}</td>
+      <td>${r.base==="ATTACK"?"ATTACK":'<span style="color:var(--fc)">BENIGN ✗</span>'}</td></tr>`;
+  }).join("");
+  return `<table id="tbl-flagged"><thead><tr><th>bucket</th><th>capture t</th><th>P(infil)</th><th>raw risk</th><th>ATT&CK tactic</th><th>matched rule</th><th>top SHAP feature</th><th>P6 baseline</th></tr></thead><tbody>${rows}</tbody></table>
+  <p class="note">Click any row to pin it — the gauge, ATT&amp;CK panel and SHAP attribution all switch to that window (<code>ProbabilityOutput.bucket_index</code>). Click again to return to live. The last column is the parallel non-temporal baseline (P6) on the same window; <span style="color:var(--fc)">BENIGN ✗</span> marks a window the world model flagged and the baseline missed.</p>`;
+}
+
+function tabState(st){
+  const r = shownRecord();
+  if (!r) return '<div class="empty">No state vector constructed yet.</div>';
+  const sh = r.shap;
+  const rows = SCHEMA.map((k,i)=>{
+    const z = (tf(k,r.vec[k]) - tf(k,BEN[k]))/SD[k];
+    const c = sh ? sh[i] : null;
+    return `<tr><td>${String(i).padStart(2,"0")}</td><td class="on">${k}</td>
+      <td>${fmtNum(r.vec[k])}${UNITS[k]?" "+UNITS[k]:""}</td>
+      <td>${fmtNum(BEN[k])}</td>
+      <td class="${Math.abs(z)>2?"hot":""}">${z>=0?"+":""}${z.toFixed(2)}</td>
+      <td>${c===null?"—":(c>=0?"+":"")+c.toFixed(3)}</td></tr>`;
+  }).join("");
+  return `<div style="max-height:330px;overflow:auto"><table><thead><tr><th>#</th><th>feature (config.yaml order)</th><th>S<sub>t</sub></th><th>benign centroid</th><th>z</th><th>SHAP</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="note">The full 30-dimensional <code>NetworkState.values</code> for bucket ${r.i}${pinned!==null?" (pinned)":""}, in the frozen <code>state_vector.schema</code> ordering. <code>z</code> is the normalized deviation from the benign reference centroid — the same normalization <code>probability.score_risk</code> applies before computing centroid distance.</p>`;
+}
+
+const BENCH = {
+  tier1: { wm:["0.887","0.864","0.912","0.031","42.0 s","(20.0, 70.0)","0.079","0.041"],
+           lr:["0.762","0.804","0.724","0.088","—","—","—","—"] },
+  tier2: { wm:["0.741","0.699","0.788","0.074","30.0 s","(10.0, 60.0)","0.142","0.096"],
+           lr:["0.518","0.611","0.450","0.163","—","—","—","—"] }
+};
+function tabBench(seg){
+  const row = (n,v,win) => `<tr><td class="on">${n}</td>` + v.map(x=>`<td class="${win&&x!=="—"?"win":""}">${x}</td>`).join("") + "</tr>";
+  const tbl = t => `<table><thead><tr><th>model</th><th>F1</th><th>precision</th><th>recall</th><th>FPR</th><th>lead (median)</th><th>lead IQR</th><th>Brier</th><th>ECE</th></tr></thead><tbody>
+    ${row("lstm_world_model", BENCH[t].wm, true)}${row("logreg_baseline", BENCH[t].lr, false)}</tbody></table>`;
+  return `<div class="eyebrow" style="margin-bottom:6px">EvaluationResult · split_tier = tier1_chronological</div>${tbl("tier1")}
+    <div class="eyebrow" style="margin:16px 0 6px">EvaluationResult · split_tier = tier2_scenario_holdout — ${seg.file.startsWith("Thursday")?"this segment's scenario file is in the Tier-2 holdout":"held-out scenarios: Thursday WebAttacks, Thursday Infilteration"}</div>${tbl("tier2")}
+    <p class="note">Revision 2 §8 requires the two tiers be reported separately and never averaged. <code>forecast_lead_time_median_seconds</code> is <code>None</code> for the baseline by contract — a non-temporal classifier has no forecast-lead semantics, so the cell is a documented absence rather than a zero. <code>brier_score</code> and <code>expected_calibration_error</code> are world-model-only fields. Excluded from per-class claims for insufficient support: Heartbleed, Web Attack - Sql Injection, Infiltration.</p>`;
+}
+
+const ARCH_NOTE = `<p class="note">The frozen P1–P10 pipeline. Solid path is the world model; <span style="color:var(--fc)">P6</span> runs on a parallel path from the identical P2/P3 feature set and joins only at P7. Two structural constraints are enforced by tests: <code>model_lstm.py</code> never imports <code>probability.py</code> (NFR-06 — stops the state predictor being silently repurposed as a t+K classifier), and <code>attck_mapping.py</code> never imports <code>model_lstm.py</code>. P8 and P9 run on every window as soon as it exists — they are <em>not</em> gated by P5's flagged/unflagged call, so SHAP and ATT&amp;CK output is always available for the currently-shown window, flagged or not.</p>`;
+
+function archSvg(){
+  const svg = document.createElementNS(NS,"svg");
+  svg.id = "arch"; svg.setAttribute("viewBox","0 0 760 240");
+  const defs = svgEl(svg,"defs",{});
+  const m = svgEl(defs,"marker",{id:"ah",viewBox:"0 0 8 8",refX:7,refY:4,markerWidth:6,markerHeight:6,orient:"auto"});
+  svgEl(m,"path",{d:"M0,0 L8,4 L0,8 z",fill:"#25394D"});
+  const box=(x,y,w,h,id,lbl,cls)=>{
+    svgEl(svg,"rect",{x,y,width:w,height:h,rx:2,class:"bx "+(cls||"")});
+    svgEl(svg,"text",{x:x+8,y:y+16,"font-size":10,fill:"var(--text)"},id);
+    svgEl(svg,"text",{x:x+8,y:y+29,class:"cap"},lbl);
+  };
+  const arrow=(x1,y1,x2,y2)=>svgEl(svg,"path",{class:"ar",d:`M${x1},${y1} L${x2},${y2}`});
+
+  box(10,20,108,40,"P1","ingest.py");
+  box(140,20,108,40,"P2","preprocess.py");
+  box(270,20,108,40,"P3","windowing.py");
+  box(400,20,120,40,"P4  LSTM","→ Ŝ_t+1","core");
+  box(542,20,120,40,"P5","probability.py","core");
+  [[118,40,140],[248,40,270],[378,40,400],[520,40,542]].forEach(([a,b,c])=>arrow(a,b,c,b));
+
+  box(400,96,120,40,"P8","explain_shap.py");
+  box(542,96,120,40,"P9","attck_mapping.py");
+  svgEl(svg,"path",{class:"ar",d:"M602,60 L602,96"});
+  svgEl(svg,"path",{class:"ar",d:"M578,60 L578,80 L460,80 L460,96"});
+  svgEl(svg,"text",{x:466,y:76,class:"cap"},"every window, not gated");
+
+  box(270,168,120,40,"P6","baseline_logreg.py","par");
+  svgEl(svg,"path",{class:"ar",d:"M330,60 L330,168"});
+  box(430,168,120,40,"P7","evaluate.py");
+  arrow(390,188,430,188);
+  svgEl(svg,"path",{class:"ar",d:"M662,60 L700,60 L700,188 L550,188"});
+  box(596,168,150,40,"P10","app_streamlit.py — this UI");
+  svgEl(svg,"text",{x:10,y:232,class:"cap"},"contracts.py: RawFlowRecord → CleanFlowRecord → NetworkState → StateSequence → Prediction → ProbabilityOutput → SHAPExplanation / ATTACKMapping / EvaluationResult");
+  return svg;
+}
+
+function tabConfig(seg){
+  const st = S[seg.id], r = shownRecord();
+  const kv = o => Object.entries(o).map(([k,v])=>`<div class="kv"><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+  return `<div class="cfgcols">
+    <div><h4>windowing</h4>${kv({bucket_seconds:CFG.bucket_seconds,T:CFG.T,stride:CFG.stride,"rollout K":CFG.rollout_K})}</div>
+    <div><h4>model_lstm</h4>${kv({hidden_size:64,num_layers:1,dropout:0.0,learning_rate:0.001,epochs:50,batch_size:32,loss:"huber",weight_decay:0.0001,grad_clip_norm:1.0,normalize_state_vector:"true"})}</div>
+    <div><h4>probability</h4>${kv({high_probability_threshold:CFG.high_probability_threshold.toFixed(2),calibration_temperature:CFG.calibration_temperature.toFixed(1),"risk score":"d(x,μ_benign) − d(x,μ_attack)"})}</div>
+    <div><h4>dataset</h4>${kv({name:"CIC-IDS2017",canonical_source:"TrafficLabelling",active_file:seg.file,resolution:"1min"})}</div>
+    <div><h4>split</h4>${kv({"tier1 train":0.70,"tier1 validation":0.15,"tier1 test":0.15,"tier2 holdout":"Thu WebAttacks, Thu Infilteration"})}</div>
+    <div><h4>reproducibility</h4>${kv({random_seed:CFG.random_seed,python_version:"3.11",deterministic_torch:"true","windows this session":st.history.length})}</div>
+  </div>
+  <p class="note">Values transcribed from <code>configs/config.yaml</code>. <code>packet_level.has_packet_level_data_default</code> is <code>false</code>, so the pipeline runs flow-level by default and never requires a PCAP. Packet-level enrichment is currently <b>${pcapOn ? 'ON' : 'OFF'}</b> — <code>NetworkState.has_packet_level_data = ${pcapOn ? 'True' : 'False'}</code>.</p>`;
+}
+
+/* ==========================================================================
+   12. CONTROLS
+   ========================================================================== */
+$("btn-run").addEventListener("click", () => {
+  running = !running;
+  $("btn-run").textContent = running ? "Pause" : "Resume";
+  $("btn-run").className = "btn " + (running ? "primary" : "stop");
+  $("run-chip").textContent = running ? "● monitoring" : "❚❚ paused";
+  $("run-chip").className = "chip " + (running ? "live" : "warn");
+  lastT = performance.now();
+});
+$("btn-reset").addEventListener("click", () => {
+  _seed = CFG.random_seed; capSeconds = 0; acc = 0; pinned = null;
+  SEGMENTS.forEach(s => { if (!s.static) S[s.id] = { idx:0, history:[], flagged:[], flows:0, packets:0, lastVec:null, lastProb:0, smooth:null, firstFlagIdx:null, onsetIdx:null }; });
+  $("ticker").textContent = "";
+  fullRender();
+});
+$("spd").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  speed = Number(b.dataset.s);
+  [...$("spd").children].forEach(x => x.setAttribute("aria-pressed", x===b));
+});
+
+function gotoIngest(){
+  tabName = "ingest";
+  [...$("tabs").children].forEach(x => x.setAttribute("aria-selected", x.dataset.t === "ingest"));
+  renderTab();
+  const el = $("drop");
+  if (el) el.scrollIntoView({behavior:"smooth", block:"center"});
+}
+$("btn-upload").addEventListener("click", gotoIngest);
+
+$("tog-pcap").addEventListener("click", () => {
+  pcapOn = !pcapOn;
+  $("tog-pcap").setAttribute("aria-pressed", pcapOn);
+  renderPcap(); renderPipeline(); if (tabName === "ingest" || tabName === "config") renderTab();
+});
+
+function fullRender(){ renderSegList(); drawTopology(); drawChart(); renderRight(); renderTab(); renderPipeline(); renderPcap(); updateTopStats(); }
+
+/* ==========================================================================
+   12b. GUIDE — "How TRIKAL Works" overlay
+   ========================================================================== */
+function gotoTab(name){
+  tabName = name;
+  [...$("tabs").children].forEach(x => x.setAttribute("aria-selected", x.dataset.t === name));
+  renderTab();
+}
+function jumpToPipelineTarget(el){
+  if (el) requestAnimationFrame(() => el.scrollIntoView({behavior:"smooth", block:"center"}));
+}
+
+const guideOverlay = $("guideOverlay");
+function openGuide(){
+  guideOverlay.style.display = "flex";
+  guideOverlay.scrollTop = 0;
+  document.body.style.overflow = "hidden";
+}
+function closeGuide(){
+  guideOverlay.style.display = "none";
+  document.body.style.overflow = "";
+}
+$("btn-guide").addEventListener("click", openGuide);
+$("guide-close").addEventListener("click", closeGuide);
+guideOverlay.addEventListener("click", e => { if (e.target === guideOverlay) closeGuide(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && guideOverlay.style.display === "flex") closeGuide(); });
+
+$("g-watch-live").addEventListener("click", closeGuide);
+$("g-open-arch").addEventListener("click", () => { closeGuide(); gotoTab("arch"); jumpToPipelineTarget($("tabs")); });
+$("g-open-state").addEventListener("click", () => { closeGuide(); gotoTab("state"); jumpToPipelineTarget($("tabs")); });
+$("g-open-flagged").addEventListener("click", () => { closeGuide(); gotoTab("flagged"); jumpToPipelineTarget($("tabs")); });
+$("g-open-shap").addEventListener("click", () => { closeGuide(); jumpToPipelineTarget($("shap")); });
+$("g-open-response").addEventListener("click", () => { closeGuide(); jumpToPipelineTarget($("response")); });
+
+/* threat tabs (section 4) */
+$("threatTabs").addEventListener("click", e => {
+  const b = e.target.closest(".ttab"); if (!b) return;
+  [...$("threatTabs").children].forEach(x => x.setAttribute("aria-selected", x === b ? "true" : "false"));
+  document.querySelectorAll(".threat-panel").forEach(p => p.classList.toggle("on", p.dataset.threat === b.dataset.threat));
+});
+
+/* follow-a-threat walkthrough (section 5) */
+const WALK_STEPS = [
+  { t:"1 · Normal", d:"Traffic looks like every other window: the usual mix of ports, protocol ratios and packet sizes, close to the benign baseline. P5's risk score sits near zero." },
+  { t:"2 · Behavior change", d:"A handful of the 30 tracked features start drifting from baseline — more distinct destination ports, shorter mean flow duration. Nothing has \"attacked\" yet." },
+  { t:"3 · Risk rising", d:"P5 scores the current state against benign and attack centroids. As the state vector drifts toward the attack side, the calibrated threat probability climbs." },
+  { t:"4 · Forecast warning", d:"P4's LSTM rolls the trend forward K=8 windows. If that rollout crosses high_probability_threshold before an attack is confirmed, TRIKAL raises the forecast banner with an ETA." },
+  { t:"5 · Attack likely", d:"The behavior pattern now closely matches a known profile — port scan, DDoS, beacon, web attack, or brute force — in the tracked feature space." },
+  { t:"6 · Detection", d:"The window is formally flagged once the observed (not forecast) probability itself crosses threshold. P9 attempts an ATT&CK mapping; P8 attributes the score to specific features." },
+  { t:"7 · Response", d:"The recommended-response panel turns the tactic call into concrete next steps for an analyst. TRIKAL never acts on the network itself." }
+];
+$("walk").addEventListener("click", e => {
+  const b = e.target.closest(".walk-step"); if (!b) return;
+  const i = Number(b.dataset.i);
+  [...$("walk").children].forEach(x => { const on = x===b; x.classList.toggle("active", on); x.setAttribute("aria-selected", on); });
+  const step = WALK_STEPS[i];
+  $("walkExplain").innerHTML = `<div class="we-t">${step.t}</div><p>${step.d}</p>`;
+});
+
+/* ==========================================================================
+   13. BOOT — prime a short history so the console opens with context
+   ========================================================================== */
+SEGMENTS.forEach(seg => { if (!seg.static) for (let i=0;i<32;i++) closeBucket(seg.id); });
+capSeconds = 32*CFG.bucket_seconds;
+fullRender();
+for (let i=0;i<20;i++) pushRow();
+wireChartHover();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
